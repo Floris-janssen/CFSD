@@ -1,0 +1,75 @@
+dataset:
+  repo_id: "EPFL-IVRL/ShapeNetSDF"
+  category: "chair"
+  coord_bound: 1.02
+  unit_scale: 2.0
+
+phase1:
+  hidden_dim: 256
+  num_hidden: 3
+  r_in: 32
+  r_global: 24
+  num_anchors: 8
+  r_local: 12
+  omega_global: [2.0, 6.0]
+  omega_local: [8.0, 16.0]
+  r_prior: 0.45
+  train_subset: 512
+  steps: 8000
+  batch_size: 16
+  lr_base: 1.5e-3
+  lr_codes: 1.0e-2
+  wbase_wd: 5.0e-3
+  eik_weight: 0.10
+  asym_weight: 4.0
+
+phase2:
+  steps: 1200
+  batch_chairs: 43
+  lr: 1.5e-2
+  asym_weight: 4.0
+  flip_weight: 2.5
+  eik_weight: 0.08
+  reg_weight: 1.0e-4
+  fisher_probes: 8
+  fisher_pts: 512
+
+phase3:
+  latent_tokens: 32
+  latent_ch: 16
+  hidden_dim: 768
+  whiten_p: 0.50
+  epochs: 90
+  batch_size: 64
+  beta_kl: 1.0e-4
+  in_noise: 0.02
+  asym_w: 0.20
+  sem_align_w: 0.05
+  lr_lin: 1.2e-4
+  lr_res: 4.0e-4
+
+phase4:
+  token_shape: [16, 32]
+  t5_max_len: 72
+  hidden_size: 384
+  depth: 10
+  num_heads: 6
+  perceiver_queries: 8
+  energy_alpha: 0.35
+  steps_4a_uncond: 18000
+  steps_4b_dual: 14000
+  batch_size: 128
+  default_taper: 0.10
+
+gates:
+  gate1_max_wbase_fro: 13.0
+  gate1_min_noise15_1comp: 70.0
+  gate1_max_locality_leak: 0.12
+  gate1_max_midpoint_eik: 0.24
+  gate2_min_p2_f1: 85.0
+  gate2_min_svd512_f1: 70.0
+  gate2_min_svd512_valvar: 72.0
+  gate2_min_cluster_gap: 0.10
+  gate3_min_val16_f1: 75.0
+  gate3_min_val_iou: 80.0
+  gate3_min_noisy15_1comp: 65.0

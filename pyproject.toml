@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=65.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cfsd"
+version = "4.0.0"
+description = "Canonical Frame Spectral Diffusion (CFSD v4) — Spatially-Localized Gauge-Free 3D Weight-Space Diffusion"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "pandas",
+    "pyyaml",
+    "Pillow",
+    "matplotlib",
+    "trimesh",
+    "scikit-image",
+    "torch",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+text = ["open-clip-torch", "transformers", "sentencepiece", "huggingface-hub", "pyarrow"]
+
+[tool.setuptools.packages.find]
+include = ["cfsd*"]
