@@ -8,7 +8,7 @@ import os
 import numpy as np
 import torch
 import trimesh
-from cfsd.io_utils import RegistryV4, get_device_and_amp, load_yaml_config, safe_json_save, safe_load
+from cfsd.io_utils import RegistryV4, get_device_and_amp, get_git_commit, load_yaml_config, safe_json_save, safe_load
 from cfsd.metrics import cd_f1_pair, extract_mesh_mc, surface_eikonal_mae
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.render import save_shaded_gallery
@@ -21,6 +21,7 @@ def main():
     ap.add_argument("--config", default="configs/v4_default.yaml")
     ap.add_argument("--drive_root", required=True)
     ap.add_argument("--pilot_steps", type=int, default=4500)
+    ap.add_argument("--force", action="store_true", help="Force retrain even if checkpoint matches git commit")
     args = ap.parse_args()
 
     cfg = load_yaml_config(args.config)
@@ -45,7 +46,16 @@ def main():
     va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
     va_gt, va_sf, va_un = va_sh["gt"][:16], va_sh["surf"][:16], va_sh["unif"][:16]
 
-    if not os.path.exists(p1_ckpt):
+    cur_commit = get_git_commit()
+    need_train = args.force or (not os.path.exists(p1_ckpt))
+    if not need_train:
+        old_ck = safe_load(p1_ckpt)
+        if old_ck.get("git_commit") != cur_commit:
+            print(f"[Gate 1] Existing pilot ckpt commit ({old_ck.get('git_commit')}) != HEAD ({cur_commit}); retraining fresh.", flush=True)
+            need_train = True
+    if need_train:
+        if os.path.exists(p1_latest):
+            os.remove(p1_latest)
         p1_m = train_phase1_v4(tr_gt, tr_sf, tr_un, cfg["phase1"], p1_ckpt, p1_latest, device=device, steps_override=args.pilot_steps)
     else:
         p1_m = safe_load(p1_ckpt).get("final_metrics", {})

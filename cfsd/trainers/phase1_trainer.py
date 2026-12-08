@@ -89,10 +89,17 @@ def train_phase1_v4(
     last_m = {}
     model.train()
 
+    code_noise_rel = float(cfg_p1.get("code_noise_std", 0.0))
+
     for step in range(start_step, steps + 1):
         opt.zero_grad(set_to_none=True)
         bi = torch.randint(0, N_TR, (B,), device=device)
-        th = theta_bank[bi]
+        th_raw = theta_bank[bi]
+        if code_noise_rel > 0.0 and step > 500:
+            c_rms = theta_bank.detach().pow(2).mean().sqrt().clamp_min(1e-4)
+            th = th_raw + torch.randn_like(th_raw) * (code_noise_rel * c_rms)
+        else:
+            th = th_raw
 
         ig = torch.randint(0, tr_gt_d.shape[1], (512,), device=device)
         is_ = torch.randint(0, tr_sf_d.shape[1], (512,), device=device)
@@ -114,14 +121,14 @@ def train_phase1_v4(
         l_unif = F.l1_loss(pred_u, su)
 
         if step % 2 == 0:
-            pe = ps[:, :128, :].detach().requires_grad_(True)
+            pe = torch.cat([ps[:, :96, :], pu[:, :64, :]], dim=1).detach().requires_grad_(True)
             se = model(pe, th, cached_bases=bases)
             gr = torch.autograd.grad(se.sum(), pe, create_graph=True)[0]
             l_eik = (torch.sqrt((gr ** 2).sum(dim=-1) + 1e-12) - 1.0).abs().mean()
         else:
             l_eik = torch.tensor(0.0, device=device)
 
-        loss = 3.5 * l_zero + 2.5 * l_surf + 1.0 * l_unif + float(cfg_p1["eik_weight"]) * l_eik + 2.0e-4 * th.pow(2).mean()
+        loss = 3.5 * l_zero + 2.5 * l_surf + 1.0 * l_unif + float(cfg_p1["eik_weight"]) * l_eik + 2.0e-4 * th_raw.pow(2).mean()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         torch.nn.utils.clip_grad_norm_([theta_bank], 2.0)

@@ -12,7 +12,7 @@ phase1:
   num_anchors: 8
   r_local: 12
   omega_global: [2.0, 6.0]
-  omega_local: [8.0, 16.0]
+  omega_local: [6.0, 12.0]
   r_prior: 0.45
   train_subset: 512
   steps: 8000
@@ -20,8 +20,9 @@ phase1:
   lr_base: 1.5e-3
   lr_codes: 1.0e-2
   wbase_wd: 5.0e-3
-  eik_weight: 0.10
+  eik_weight: 0.25
   asym_weight: 4.0
+  code_noise_std: 0.05
 
 phase2:
   steps: 1200
@@ -29,7 +30,7 @@ phase2:
   lr: 1.5e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.08
+  eik_weight: 0.15
   reg_weight: 1.0e-4
   fisher_probes: 8
   fisher_pts: 512
