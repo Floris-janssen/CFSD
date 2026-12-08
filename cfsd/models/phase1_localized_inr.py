@@ -89,7 +89,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             nn.ParameterList(), nn.ParameterList(), nn.ParameterList(), nn.ParameterList()
         )
         for l in range(self.num_hidden):
-            std_l = 0.040 * (0.82 ** l)
+            std_l = 0.035 * (0.82 ** l)
             self.w_bases.append(nn.Parameter(torch.randn(self.hidden_dim, self.hidden_dim) * std_l))
             self.b_bases.append(nn.Parameter(torch.zeros(self.hidden_dim)))
             self.u_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) * 0.1))
@@ -130,7 +130,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
 
         g = self.compute_anchor_weights(pts).to(pts.dtype)  # (B, N, M)
         y_in = F.linear(pts, self.w_in, self.b_in) + torch.matmul(
-            0.25 * (torch.bmm(pts, R_in.transpose(1, 2)) + c_in.unsqueeze(1)), U_in.T
+            0.20 * (torch.bmm(pts, R_in.transpose(1, 2)) + c_in.unsqueeze(1)), U_in.T
         )
         h = torch.sin(self.omega_vec * y_in)
 
@@ -245,7 +245,7 @@ class FastLocalizedINR_V4(nn.Module):
         g = torch.exp(-0.5 * (diff ** 2).sum(dim=-1)).to(pts.dtype)
 
         y_in = F.linear(pts, self.w_in, self.b_in) + torch.matmul(
-            0.25 * (torch.bmm(pts, R_in.transpose(1, 2)) + c_in.unsqueeze(1)), self.U_in_T
+            0.20 * (torch.bmm(pts, R_in.transpose(1, 2)) + c_in.unsqueeze(1)), self.U_in_T
         )
         h = torch.sin(self.omega_vec * y_in)
 
