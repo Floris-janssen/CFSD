@@ -70,17 +70,19 @@ def main():
     # 1. Noise Tolerance Test (+15% isotropic Gaussian noise)
     torch.manual_seed(42)
     th_noisy = th_val_d + torch.randn_like(th_val_d) * (0.15 * code_rms)
-    clean_f1, noisy_1comp, vis_m, vis_t = [], [], [], []
+    clean_f1, clean_1comp, noisy_1comp, vis_m, vis_t = [], [], [], [], []
     for i in range(16):
         mc = extract_mesh_mc(inr, th_val_d[i : i + 1], res=112, amp_dtype=amp_dtype)
         mn = extract_mesh_mc(inr, th_noisy[i : i + 1], res=112, amp_dtype=amp_dtype)
         _, f1 = cd_f1_pair(mc, va_gt[i].float().numpy())
         clean_f1.append(f1 * 100.0)
+        ncc = len(mc.split(only_watertight=False)) if mc else 0
         ncn = len(mn.split(only_watertight=False)) if mn else 0
+        clean_1comp.append(int(ncc == 1))
         noisy_1comp.append(int(ncn == 1))
         if i < 4:
             vis_m.extend([mc, mn])
-            vis_t.extend([f"Unseen #{i} F@1%={f1*100:.1f}%", f"+15% Noise (c={ncn})"])
+            vis_t.extend([f"Unseen #{i} F@1%={f1*100:.1f}% (c={ncc})", f"+15% Noise (c={ncn})"])
 
     # 2. Spatial Locality Isolation Test (perturb ONLY lower-half anchors 0..3 -> check upper vs lower SDF shift)
     parts = list(inr.unpack_codes(th_val_d[:4]))
@@ -119,6 +121,7 @@ def main():
         "passed": bool(passed),
         "max_wbase_fro": max_fro,
         "unseen16_clean_f1_pct": round(float(np.mean(clean_f1)), 2),
+        "clean_1comp_pct": round(100.0 * float(np.mean(clean_1comp)), 1),
         "noise15_1comp_pct": round(100.0 * float(np.mean(noisy_1comp)), 1),
         "locality_leak_ratio": round(locality_leak, 4),
         "midpoint_wt_pct": round(100.0 * mid_wt / 8.0, 1),

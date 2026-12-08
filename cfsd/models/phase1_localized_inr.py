@@ -147,8 +147,8 @@ class LocalizedCanonicalINR_V4(nn.Module):
             hr_all = torch.cat([hr_g, hr_loc], dim=-1)
             h = F.silu(base + torch.matmul(hr_all, Us[l].T))
 
-        res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + dw_out).transpose(1, 2)) + (
-            self.b_out_base.view(1, 1, 1) + db_out.view(-1, 1, 1)
+        res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
+            self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)
         )
         sphere = torch.sqrt((pts.float() ** 2).sum(dim=-1, keepdim=True) + 1e-6) - self.r_prior
         return sphere + res.float()
@@ -261,8 +261,8 @@ class FastLocalizedINR_V4(nn.Module):
 
             h = F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}")))
 
-        res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + dw_out).transpose(1, 2)) + (
-            self.b_out_base.view(1, 1, 1) + db_out.view(-1, 1, 1)
+        res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
+            self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)
         )
         sphere = torch.sqrt((pts.float() ** 2).sum(dim=-1, keepdim=True) + 1e-6) - self.r_prior
         return sphere + res.float()
