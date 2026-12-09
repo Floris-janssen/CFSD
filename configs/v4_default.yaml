@@ -18,13 +18,13 @@ phase1:
   omega_local: [5.5, 12.5]
   r_prior: 0.45
   train_subset: 1024
-  steps: 9000
+  steps: 10000
   batch_size: 32
   lr_base: 1.5e-3
-  lr_frames: 4.5e-3
-  lr_codes: 1.0e-2
+  lr_frames: 5.0e-3
+  lr_codes: 1.5e-2
   wbase_wd: 0.08
-  eik_weight: 0.45
+  eik_weight: 0.18
   asym_weight: 4.0
   code_noise_std: 0.0
 
@@ -34,7 +34,7 @@ phase2:
   lr: 2.2e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.20
+  eik_weight: 0.22
   reg_weight: 3.0e-3
   fisher_probes: 8
   fisher_pts: 512

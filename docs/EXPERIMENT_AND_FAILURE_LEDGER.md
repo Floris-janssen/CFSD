@@ -154,3 +154,17 @@
   - `v4 04e2955 (1,024-D, 2,000st, eik=0.12)`: `Val[:16] = 80.68%` (beats v3 on `#3` `65.9% vs 60.3%` and `#5` `96.7% vs 95.6%`; trails mainly on curved tubes `#0` `56.6% vs 75.1%` and `#6` `75.4% vs 80.9%`).
 - **Visual Audit (`gate2_04e2955.png`):** Horizontal backrest striping eliminated; `#5` hit `96.2%` vs `96.3%` (`-0.1%` SVD loss!), `#7` jumped to `76.1%`, `#0/#2/#4/#5/#6` all `c=1` under zero-VAE SVD-512D.
 - **Action Taken (Try 12):** Spend part of our `+16.8%` SVD variance headroom to boost Phase 2 curved-tube expressivity above `85%`: upgrade to **`r_global=28, r_local=14`** (`7,849` raw dense entries) projected into **`1,280-D` Frobenius-isometric `weight_atoms`** (`k_global=384, k_local=112`), $\omega_{\text{loc}}\in[5.5,12.5]$, `wbase_wd=0.08`, and `phase2: N_G=1536, N_S=1536, steps=1500, lr=2.2e-2, eik=0.20, reg=3e-3`.
+
+---
+
+### Try 12 — Gate 1: `1,280-D` `weight_atoms` (`r_g=28, 8×14`) (`3174767`) — **FAILED ON ANCHOR SIGMA DRIFT [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 7.75m (`pilot_steps=9000`, 1,024 chairs, `batch_size=32`).
+- **Config Diff:** `r_global=28, r_local=14`, `k_global=384, k_local=112` (`1,280-D`), $\omega_{\text{glob}}\in[2,5.5]$, $\omega_{\text{loc}}\in[5.5,12.5]$, `wbase_wd=0.08`, `phase2: N_G=1536, N_S=1536, steps=1500, lr=2.2e-2, eik=0.20, reg=3e-3`.
+- **Gate 1 Metrics:**
+  - `max_wbase_fro = 10.97` (`[10.97, 7.22, 4.99]`), `max_qr_ortho_err = 8e-7`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`unseen16_clean_f1_pct = 79.73%`** (`uCD2 = 0.000167`, new best!), `clean_eikmae = 0.2072`
+  - `noise05/15/25_1comp = 68.8% / 75.0% / 68.8%`, `noise15_f1 = 72.71%`, `noise15_mc = 1.688` — **PASS**
+  - `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2143` — **PASS** ($< 0.22$)
+  - `locality_leak_ratio = 0.3054` (**FAIL** $> 0.12$; `reverse_locality_leak_ratio = 0.0707`).
+- **Mathematical Diagnosis:** (1) `anchors_log_sigma` had upper clamp `0.85` and `anchors_mu` trained at full `lr_base = 1.5e-3`, allowing a lower anchor's Gaussian envelope to stretch across the seat plane (violating Lean 4 Theorem 4's $g_m(x) \le \varepsilon$ precondition). (2) `phase1.eik_weight = 0.45` made `0.45 * l_eik = 0.059` >2× larger than `3.5 * l_zero = 0.026` at step 8,000, starving `Q_glob`/`Q_loc` of thin-surface convergence (`ZeroL1` stalled at `0.00709`).
+- **Action Taken (Try 13):** Clamp `anchors_sigma` to `[0.16, 0.36]` (init `0.32`) with slow anchor `lr = 2.0e-4` to enforce Lean 4 Theorem 4 by construction; rebalance `phase1.eik_weight = 0.18`, double Phase 1 surface sampling (`1024/1024`), `lr_codes = 1.5e-2`, `lr_frames = 5.0e-3`, `steps = 10000`.

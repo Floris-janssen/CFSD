@@ -66,17 +66,20 @@ def train_phase1_v4(
 
     wbase_ids = set(id(p) for p in model.w_bases.parameters())
     win_ids = {id(model.w_in)}
+    anchor_params = [model.anchors_mu, model.anchors_log_sigma]
+    anchor_ids = set(id(p) for p in anchor_params)
     frame_params = [model.u_in_raw] + list(model.u_raws.parameters()) + list(model.v_raws.parameters())
     if hasattr(model, "q_glob_raw"):
         frame_params.extend([model.q_glob_raw, model.q_loc_raw])
     frame_ids = set(id(p) for p in frame_params)
     wbase_p = [p for p in model.parameters() if id(p) in wbase_ids]
-    other_p = [p for p in model.parameters() if id(p) not in wbase_ids and id(p) not in frame_ids and id(p) not in win_ids]
-    lr_frames = float(cfg_p1.get("lr_frames", 4.5e-3))
+    other_p = [p for p in model.parameters() if id(p) not in wbase_ids and id(p) not in frame_ids and id(p) not in win_ids and id(p) not in anchor_ids]
+    lr_frames = float(cfg_p1.get("lr_frames", 5.0e-3))
 
     opt = torch.optim.AdamW([
         {"params": wbase_p, "lr": float(cfg_p1["lr_base"]), "weight_decay": float(cfg_p1["wbase_wd"])},
         {"params": [model.w_in], "lr": float(cfg_p1["lr_base"]), "weight_decay": 1.0e-2},
+        {"params": anchor_params, "lr": 2.0e-4, "weight_decay": 0.0},
         {"params": frame_params, "lr": lr_frames, "weight_decay": 0.0},
         {"params": other_p, "lr": float(cfg_p1["lr_base"]), "weight_decay": 1.0e-5},
         {"params": [theta_bank], "lr": float(cfg_p1["lr_codes"]), "weight_decay": 1.0e-3},
@@ -112,9 +115,9 @@ def train_phase1_v4(
         else:
             th = th_raw
 
-        ig = torch.randint(0, tr_gt_d.shape[1], (512,), device=device)
-        is_ = torch.randint(0, tr_sf_d.shape[1], (512,), device=device)
-        iu = torch.randint(0, tr_un_d.shape[1], (384,), device=device)
+        ig = torch.randint(0, tr_gt_d.shape[1], (1024,), device=device)
+        is_ = torch.randint(0, tr_sf_d.shape[1], (1024,), device=device)
+        iu = torch.randint(0, tr_un_d.shape[1], (512,), device=device)
 
         pg = tr_gt_d[bi][:, ig, :].float()
         ps, ss = tr_sf_d[bi][:, is_, :3].float(), tr_sf_d[bi][:, is_, 3:].float()

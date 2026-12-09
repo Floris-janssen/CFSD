@@ -20,7 +20,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/v4_default.yaml")
     ap.add_argument("--drive_root", required=True)
-    ap.add_argument("--pilot_steps", type=int, default=9000)
+    ap.add_argument("--pilot_steps", type=int, default=10000)
     ap.add_argument("--n_pilot_shards", type=int, default=64, help="64 shards x 16 = 1,024 stratified train chairs")
     ap.add_argument("--chairs_per_shard", type=int, default=16)
     ap.add_argument("--force", action="store_true", help="Force retrain even if checkpoint matches git commit")
