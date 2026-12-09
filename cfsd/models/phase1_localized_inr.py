@@ -197,12 +197,11 @@ class LocalizedCanonicalINR_V4(nn.Module):
         return R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out
 
     def compute_anchor_weights(self, pts: torch.Tensor) -> torch.Tensor:
-        """Partition-of-unity softmax Gaussian spatial routing weights g(x) in (0, 1], sum_m g_m(x) = 1."""
+        """Bounded unnormalized Gaussian spatial routing weights g(x) in (0, 1] (decays to 0 off-surface)."""
         mu = self.anchors_mu.clamp(-0.90, 0.90).view(1, 1, self.num_anchors, 3)
-        sigma = self.anchors_log_sigma.exp().clamp(0.18, 0.34).view(1, 1, self.num_anchors, 3)
+        sigma = self.anchors_log_sigma.exp().clamp(0.16, 0.36).view(1, 1, self.num_anchors, 3)
         diff = (pts.float().unsqueeze(2) - mu) / sigma
-        logits = -0.5 * (diff ** 2).sum(dim=-1)
-        return F.softmax(logits, dim=-1)
+        return torch.exp(-0.5 * (diff ** 2).sum(dim=-1))
 
     def forward(self, pts: torch.Tensor, flat_codes: torch.Tensor, cached_bases=None, cached_atoms=None) -> torch.Tensor:
         U_in, Us, Vs = self.get_ortho_bases() if cached_bases is None else cached_bases
@@ -235,7 +234,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
             hr_all = torch.cat([hr_g, hr_loc], dim=-1)
-            h = F.silu(base + torch.matmul(hr_all, Us[l].T))
+            h = 0.70710678 * (h + F.silu(base + torch.matmul(hr_all, Us[l].T)))
 
         res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
             self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)
@@ -252,7 +251,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             "omega_vec": self.omega_vec.detach().cpu(),
             "U_in_T": U_in.T.contiguous().detach().cpu(),
             "anchors_mu": self.anchors_mu.detach().clamp(-0.90, 0.90).cpu(),
-            "anchors_sigma": self.anchors_log_sigma.detach().exp().clamp(0.18, 0.34).cpu(),
+            "anchors_sigma": self.anchors_log_sigma.detach().exp().clamp(0.16, 0.36).cpu(),
             "w_out_base": self.w_out_base.detach().cpu(),
             "b_out_base": self.b_out_base.detach().cpu(),
         }
@@ -400,7 +399,7 @@ class FastLocalizedINR_V4(nn.Module):
         M = self.num_anchors
 
         diff = (pts.float().unsqueeze(2) - self.anchors_mu.view(1, 1, M, 3)) / self.anchors_sigma.view(1, 1, M, 3)
-        g = F.softmax(-0.5 * (diff ** 2).sum(dim=-1), dim=-1).to(pts.dtype)
+        g = torch.exp(-0.5 * (diff ** 2).sum(dim=-1)).to(pts.dtype)
 
         y_in = F.linear(pts, self.w_in, self.b_in) + torch.matmul(
             0.20 * (torch.bmm(pts, R_in.transpose(1, 2)) + c_in.unsqueeze(1)), self.U_in_T
@@ -421,7 +420,7 @@ class FastLocalizedINR_V4(nn.Module):
                 hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
-            h = F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}")))
+            h = 0.70710678 * (h + F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}"))))
 
         res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
             self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)

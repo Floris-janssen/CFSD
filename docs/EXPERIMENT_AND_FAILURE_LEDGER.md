@@ -183,3 +183,12 @@
   - `SEEN Train[:16] F@1% = 78.90%` vs `UNSEEN Val[:16] F@1% = 77.93%` (**only `+0.97%` generalization gap** — zero overfitting!).
   - **Root cause of `~79%` ceiling:** Unnormalized Gaussian routing $\exp(-\frac{1}{2}\|(x-\mu_m)/\sigma_m\|^2)$ left severe spatial dead zones on wide/curved chairs (`max_m g_m(x)` had `mean=0.567`, `p10=0.312`, `min=0.057`, Chair `#0 p10=0.232`), attenuating local cores by 4–17× while summing $>2.5$ where anchors overlapped.
 - **Action Taken (Try 14):** Replace unnormalized $g_m(x)$ with **Partition-of-Unity Softmax Spatial Anchor Routing** ($\sum_{m=1}^M g_m(x) = 1$, $\sigma \in [0.18, 0.34]$), restore `wbase_wd=0.05`, `phase1.eik_weight=0.25`, `phase2: lr=2.0e-2, eik=0.18, reg=4e-3`.
+
+---
+
+### Try 14 — Gate 1: Softmax Spatial Routing (`42671a0`) — **FALSIFIED + `10×` ASYMMETRIC BLOAT DISCOVERY [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 10.69m (`pilot_steps=10000`, 1,024 chairs).
+- **Gate 1 Metrics:** `max_wbase_fro = 11.22`, `frob_isometry_rel_err = 0.0`, `unseen16_clean_f1_pct = 76.19%` (-3.5 pts), `clean_1comp = 56.2%` (`mc = 3.812`), `clean_eikmae = 0.2593`, `noise15_1comp = 62.5%` (**FAIL**), `locality_leak_ratio = 0.1851` (**FAIL**), `midpoint_eikmae = 0.2253`.
+- **Mathematical Diagnosis:** Softmax forces $\sum_m g_m(x) = 1$ even in distant off-surface space instead of decaying to $0$, spawning off-surface speckles (`mc = 3.81`) and leaking perturbations (`0.1851`). Unnormalized Gaussian envelopes $\exp(-\frac{1}{2}\|(x-\mu_m)/\sigma_m\|^2)$ with $\sigma \in [0.16, 0.36]$ are strictly superior.
+- **Controlled A/B Discovery on `42671a0` (`task-440`):** `phase2_fitter.py` multiplied `asym_weight=4.0 × flip_weight=2.5 = 10.0×` one-sided interior penalty (same outward-bloat mechanism as Postmortem #18!). Reducing to `asym=1.5, flip=1.2` (`1.8×`) on the exact same frozen checkpoint **instantly jumped `Val[:16] F@1%` by `+4.55 pts`** (`74.42% -> 78.97%`, Chair `#0` `+8.3%`, Chair `#3` `+10.8%`).
+- **Action Taken (Try 15):** Revert to unnormalized Gaussian anchors $\sigma \in [0.16, 0.36]$ + `1,024-D` Frobenius-isometric `weight_atoms` (`r_g=24, 8×12, k_g=320, k_l=88`), eliminate outward bloat (`phase1.asym_weight=1.5`, `phase2: asym=1.5, flip=1.2`), and add zero-parameter normalized residual skips `h = 0.7071 * (h + silu(...))` in hidden layers.
