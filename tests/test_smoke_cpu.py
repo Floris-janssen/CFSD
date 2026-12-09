@@ -10,9 +10,10 @@ from cfsd.render import render_shaded_mesh_pil
 
 
 def test_localized_inr_orthonormality_and_linearity():
-    for core_mode, r_g, r_l in [("svd_diag", 16, 12), ("dense", 8, 6)]:
+    for core_mode, r_g, r_l in [("weight_atoms", 8, 6), ("svd_diag", 16, 12), ("dense", 8, 6)]:
         inr = LocalizedCanonicalINR_V4(
-            hidden_dim=64, num_hidden=2, r_in=8, r_global=r_g, num_anchors=4, r_local=r_l, core_mode=core_mode
+            hidden_dim=64, num_hidden=2, r_in=8, r_global=r_g, num_anchors=4, r_local=r_l,
+            core_mode=core_mode, k_global=32, k_local=16,
         )
         r_tot = r_g + 4 * r_l
         U_in, Us, Vs = inr.get_ortho_bases()
@@ -34,6 +35,24 @@ def test_localized_inr_orthonormality_and_linearity():
         with torch.no_grad():
             diff = (inr(pts, codes.detach()) - fast(pts, codes.detach())).abs().max().item()
         assert diff < 1e-5
+
+        # Verify Lean 4 Theorem 1 (Frobenius isometry) & Theorem 2 (exact linear convexity) for weight_atoms
+        if core_mode == "weight_atoms":
+            Qg, Ql = inr.get_atom_bases()
+            assert torch.allclose(Qg.T @ Qg, torch.eye(inr.k_global), atol=1e-4)
+            for m in range(inr.num_anchors):
+                assert torch.allclose(Ql[m].T @ Ql[m], torch.eye(inr.k_local), atol=1e-4)
+            a, b = torch.randn(1, inr.code_dim), torch.randn(1, inr.code_dim)
+            # Frobenius isometry in raw weight-matrix space (and exact preservation under orthonormal U, V)
+            wa = fast._expand_atom_codes(a)
+            wb = fast._expand_atom_codes(b)
+            w_mid = fast._expand_atom_codes(0.5 * (a + b))
+            frob_sq_diff = sum((pa - pb).pow(2).sum().item() for pa, pb in zip(wa, wb))
+            coord_sq_diff = (a - b).pow(2).sum().item()
+            assert abs(frob_sq_diff - coord_sq_diff) / max(1.0, coord_sq_diff) < 1e-4
+            # Exact linear midpoint identity on expanded weight matrices
+            for pa, pb, pm in zip(wa, wb, w_mid):
+                assert torch.allclose(pm, 0.5 * (pa + pb), atol=1e-5)
 
 
 def test_vae_and_dit_and_sampler_shapes():

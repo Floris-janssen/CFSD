@@ -1,5 +1,9 @@
 """
 Phase 1 v4: Spatially-Localized Gabor/Anchor Canonical INR (Gauge-Free + Part-Localized).
+Supports three ablatable core modes:
+  - "weight_atoms": Frobenius-Isometric Orthonormal Weight-Atom Frame (1,024-D coords -> 5,929 dense weights)
+  - "dense":      Full dense r_global x r_global + M * (r_local x r_local) cores
+  - "svd_diag":   Diagonal singular-value modulation in orthonormal (U_l, V_l) frames
 Also includes FastFrozenCanonicalINR_V3 for Gate 0 audits of saved v3 checkpoints.
 """
 import math
@@ -29,7 +33,9 @@ class LocalizedCanonicalINR_V4(nn.Module):
       - Shared mutually-orthogonal reduced-QR basis (U_l, V_l) of rank r_global + M * r_local <= D
       - Global coarse core R_global (low-frequency global silhouette)
       - M learned 3D Gaussian anchor envelopes g_m(x) gating local cores R_local (parts/wheels/slats)
-      - Strictly linear in per-shape core parameters -> exact convex midpoints, zero gauge freedom.
+      - In "weight_atoms" mode, per-shape coordinates (a_global, a_local) linearly combine QR-orthonormal
+        weight-matrix atoms Q_glob, Q_loc[m] to generate the full dense (R_in, R_global, R_local, dw_out).
+      - Strictly linear in per-shape parameters -> exact convex midpoints, zero gauge freedom.
     """
     def __init__(
         self,
@@ -40,10 +46,12 @@ class LocalizedCanonicalINR_V4(nn.Module):
         num_anchors: int = 8,
         r_local: int = 12,
         omega_global=(2.0, 6.0),
-        omega_local=(8.0, 16.0),
+        omega_local=(6.0, 12.0),
         r_prior: float = 0.45,
         init_anchors_mu: torch.Tensor = None,
-        core_mode: str = "svd_diag",
+        core_mode: str = "weight_atoms",
+        k_global: int = 256,
+        k_local: int = 96,
     ):
         super().__init__()
         self.hidden_dim = int(hidden_dim)
@@ -57,37 +65,70 @@ class LocalizedCanonicalINR_V4(nn.Module):
         self.r_prior = float(r_prior)
         self.omega_global = [float(x) for x in omega_global]
         self.omega_local = [float(x) for x in omega_local]
-        assert core_mode in ("svd_diag", "dense"), f"Unsupported core_mode: {core_mode}"
+        assert core_mode in ("weight_atoms", "svd_diag", "dense"), f"Unsupported core_mode: {core_mode}"
         self.core_mode = str(core_mode)
 
-        if self.core_mode == "svd_diag":
+        # Raw dense block shapes (used directly in "dense", or as projection target in "atom_basis")
+        self.raw_glob_shapes = [
+            (self.r_in, 3),                                  # R_in
+            (self.r_in,),                                    # c_in
+            (self.num_hidden, self.r_global, self.r_global), # R_global
+            (self.num_hidden, self.r_global),                # c_global
+            (1, self.hidden_dim),                            # dw_out
+            (1,),                                            # db_out
+        ]
+        self.raw_glob_sizes = [int(math.prod(s)) for s in self.raw_glob_shapes]
+        self.d_glob_raw = int(sum(self.raw_glob_sizes))
+
+        self.raw_loc_shapes = [
+            (self.num_hidden, self.r_local, self.r_local),   # R_local per anchor
+            (self.num_hidden, self.r_local),                 # c_local per anchor
+        ]
+        self.raw_loc_sizes = [int(math.prod(s)) for s in self.raw_loc_shapes]
+        self.d_loc_raw = int(sum(self.raw_loc_sizes))
+
+        if self.core_mode == "weight_atoms":
+            self.k_global = min(int(k_global), self.d_glob_raw)
+            self.k_local = min(int(k_local), self.d_loc_raw)
+            self.part_names = ["a_global", "a_local"]
+            self.part_shapes = [
+                (self.k_global,),
+                (self.num_anchors, self.k_local),
+            ]
+            self.q_glob_raw = nn.Parameter(torch.randn(self.d_glob_raw, self.k_global) * 0.1)
+            self.q_loc_raw = nn.Parameter(torch.randn(self.num_anchors, self.d_loc_raw, self.k_local) * 0.1)
+        elif self.core_mode == "svd_diag":
+            self.k_global = 0
+            self.k_local = 0
             self.part_names = ["R_in", "c_in", "s_global", "c_global", "s_local", "c_local", "dw_out", "db_out"]
             self.part_shapes = [
-                (self.r_in, 3),                                    # R_in
-                (self.r_in,),                                      # c_in
-                (self.num_hidden, self.r_global),                  # s_global (singular values)
-                (self.num_hidden, self.r_global),                  # c_global
-                (self.num_hidden, self.num_anchors, self.r_local), # s_local (anchor singular values)
-                (self.num_hidden, self.num_anchors, self.r_local), # c_local
-                (1, self.hidden_dim),                              # dw_out
-                (1,),                                              # db_out
+                (self.r_in, 3),
+                (self.r_in,),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (1, self.hidden_dim),
+                (1,),
             ]
         else:
+            self.k_global = 0
+            self.k_local = 0
             self.part_names = ["R_in", "c_in", "R_global", "c_global", "R_local", "c_local", "dw_out", "db_out"]
             self.part_shapes = [
-                (self.r_in, 3),                                          # R_in
-                (self.r_in,),                                            # c_in
-                (self.num_hidden, self.r_global, self.r_global),         # R_global
-                (self.num_hidden, self.r_global),                        # c_global
-                (self.num_hidden, self.num_anchors, self.r_local, self.r_local),  # R_local
-                (self.num_hidden, self.num_anchors, self.r_local),       # c_local
-                (1, self.hidden_dim),                                    # dw_out
-                (1,),                                                    # db_out
+                (self.r_in, 3),
+                (self.r_in,),
+                (self.num_hidden, self.r_global, self.r_global),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.num_anchors, self.r_local, self.r_local),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (1, self.hidden_dim),
+                (1,),
             ]
         self.part_sizes = [int(math.prod(s)) for s in self.part_shapes]
         self.code_dim = int(sum(self.part_sizes))
 
-        # Dual-band smooth sinusoidal input layer (first half global low-freq, second half local detail)
+        # Dual-band smooth sinusoidal input layer
         self.w_in = nn.Parameter(torch.empty(self.hidden_dim, 3).uniform_(-1.0 / 3.0, 1.0 / 3.0))
         self.b_in = nn.Parameter(torch.empty(self.hidden_dim).uniform_(-1.0 / 3.0, 1.0 / 3.0))
         half = self.hidden_dim // 2
@@ -132,6 +173,29 @@ class LocalizedCanonicalINR_V4(nn.Module):
             Vs.append(V)
         return U_in, Us, Vs
 
+    def get_atom_bases(self):
+        if self.core_mode != "weight_atoms":
+            return None, None
+        Q_glob, _ = torch.linalg.qr(self.q_glob_raw, mode="reduced")
+        Q_loc, _ = torch.linalg.qr(self.q_loc_raw, mode="reduced")  # (M, d_loc_raw, k_local)
+        return Q_glob, Q_loc
+
+    def _expand_atom_codes(self, flat_codes: torch.Tensor, Q_glob: torch.Tensor, Q_loc: torch.Tensor):
+        B = flat_codes.shape[0]
+        a_glob, a_loc = self.unpack_codes(flat_codes)
+        raw_g = torch.matmul(a_glob, Q_glob.T)  # (B, d_glob_raw)
+        g_parts, ptr = [], 0
+        for sz, shp in zip(self.raw_glob_sizes, self.raw_glob_shapes):
+            g_parts.append(raw_g[:, ptr : ptr + sz].view((B,) + shp))
+            ptr += sz
+        R_in, c_in, R_g, c_g, dw_out, db_out = g_parts
+
+        raw_l = torch.einsum("bmk,mdk->bmd", a_loc, Q_loc)  # (B, M, d_loc_raw)
+        sz_rl = self.raw_loc_sizes[0]
+        R_loc = raw_l[:, :, :sz_rl].view(B, self.num_anchors, self.num_hidden, self.r_local, self.r_local).permute(0, 2, 1, 3, 4)
+        c_loc = raw_l[:, :, sz_rl:].view(B, self.num_anchors, self.num_hidden, self.r_local).permute(0, 2, 1, 3)
+        return R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out
+
     def compute_anchor_weights(self, pts: torch.Tensor) -> torch.Tensor:
         """Computes smooth Gaussian spatial routing weights g(x) in (0, 1] of shape (B, N, M)."""
         mu = self.anchors_mu.clamp(-0.90, 0.90).view(1, 1, self.num_anchors, 3)
@@ -139,9 +203,13 @@ class LocalizedCanonicalINR_V4(nn.Module):
         diff = (pts.float().unsqueeze(2) - mu) / sigma
         return torch.exp(-0.5 * (diff ** 2).sum(dim=-1))
 
-    def forward(self, pts: torch.Tensor, flat_codes: torch.Tensor, cached_bases=None) -> torch.Tensor:
+    def forward(self, pts: torch.Tensor, flat_codes: torch.Tensor, cached_bases=None, cached_atoms=None) -> torch.Tensor:
         U_in, Us, Vs = self.get_ortho_bases() if cached_bases is None else cached_bases
-        R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self.unpack_codes(flat_codes)
+        if self.core_mode == "weight_atoms":
+            Q_glob, Q_loc = self.get_atom_bases() if cached_atoms is None else cached_atoms
+            R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self._expand_atom_codes(flat_codes, Q_glob, Q_loc)
+        else:
+            R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self.unpack_codes(flat_codes)
         B, N, _ = pts.shape
         M = self.num_anchors
 
@@ -187,6 +255,10 @@ class LocalizedCanonicalINR_V4(nn.Module):
             "w_out_base": self.w_out_base.detach().cpu(),
             "b_out_base": self.b_out_base.detach().cpu(),
         }
+        if self.core_mode == "weight_atoms":
+            Q_glob, Q_loc = self.get_atom_bases()
+            sd["Q_glob"] = Q_glob.contiguous().detach().cpu()
+            sd["Q_loc"] = Q_loc.contiguous().detach().cpu()
         for l in range(self.num_hidden):
             sd[f"w_base_{l}"] = self.w_bases[l].detach().cpu()
             sd[f"b_base_{l}"] = self.b_bases[l].detach().cpu()
@@ -207,6 +279,8 @@ class LocalizedCanonicalINR_V4(nn.Module):
                 "omega_local": self.omega_local,
                 "r_prior": self.r_prior,
                 "core_mode": self.core_mode,
+                "k_global": self.k_global,
+                "k_local": self.k_local,
                 "code_dim": self.code_dim,
             },
         }
@@ -228,7 +302,32 @@ class FastLocalizedINR_V4(nn.Module):
         self.r_prior = float(cfg.get("r_prior", 0.45))
         self.core_mode = str(cfg.get("core_mode", "dense"))
 
-        if self.core_mode == "svd_diag":
+        self.raw_glob_shapes = [
+            (self.r_in, 3),
+            (self.r_in,),
+            (self.num_hidden, self.r_global, self.r_global),
+            (self.num_hidden, self.r_global),
+            (1, self.D),
+            (1,),
+        ]
+        self.raw_glob_sizes = [int(math.prod(s)) for s in self.raw_glob_shapes]
+        self.raw_loc_shapes = [
+            (self.num_hidden, self.r_local, self.r_local),
+            (self.num_hidden, self.r_local),
+        ]
+        self.raw_loc_sizes = [int(math.prod(s)) for s in self.raw_loc_shapes]
+
+        if self.core_mode == "weight_atoms":
+            self.k_global = int(cfg["k_global"])
+            self.k_local = int(cfg["k_local"])
+            self.part_names = ["a_global", "a_local"]
+            self.part_shapes = [
+                (self.k_global,),
+                (self.num_anchors, self.k_local),
+            ]
+        elif self.core_mode == "svd_diag":
+            self.k_global = 0
+            self.k_local = 0
             self.part_names = ["R_in", "c_in", "s_global", "c_global", "s_local", "c_local", "dw_out", "db_out"]
             self.part_shapes = [
                 (self.r_in, 3),
@@ -241,6 +340,8 @@ class FastLocalizedINR_V4(nn.Module):
                 (1,),
             ]
         else:
+            self.k_global = 0
+            self.k_local = 0
             self.part_names = ["R_in", "c_in", "R_global", "c_global", "R_local", "c_local", "dw_out", "db_out"]
             self.part_shapes = [
                 (self.r_in, 3),
@@ -273,8 +374,27 @@ class FastLocalizedINR_V4(nn.Module):
         B = parts[0].shape[0]
         return torch.cat([p.reshape(B, -1) for p in parts], dim=1)
 
+    def _expand_atom_codes(self, flat_codes: torch.Tensor):
+        B = flat_codes.shape[0]
+        a_glob, a_loc = self.unpack_codes(flat_codes)
+        raw_g = torch.matmul(a_glob, self.Q_glob.T)
+        g_parts, ptr = [], 0
+        for sz, shp in zip(self.raw_glob_sizes, self.raw_glob_shapes):
+            g_parts.append(raw_g[:, ptr : ptr + sz].view((B,) + shp))
+            ptr += sz
+        R_in, c_in, R_g, c_g, dw_out, db_out = g_parts
+
+        raw_l = torch.einsum("bmk,mdk->bmd", a_loc, self.Q_loc)
+        sz_rl = self.raw_loc_sizes[0]
+        R_loc = raw_l[:, :, :sz_rl].view(B, self.num_anchors, self.num_hidden, self.r_local, self.r_local).permute(0, 2, 1, 3, 4)
+        c_loc = raw_l[:, :, sz_rl:].view(B, self.num_anchors, self.num_hidden, self.r_local).permute(0, 2, 1, 3)
+        return R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out
+
     def forward(self, pts: torch.Tensor, flat_codes: torch.Tensor) -> torch.Tensor:
-        R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self.unpack_codes(flat_codes)
+        if self.core_mode == "weight_atoms":
+            R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self._expand_atom_codes(flat_codes)
+        else:
+            R_in, c_in, R_g, c_g, R_loc, c_loc, dw_out, db_out = self.unpack_codes(flat_codes)
         B, N, _ = pts.shape
         M = self.num_anchors
 

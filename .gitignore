@@ -13,3 +13,4 @@ build/
 !docs/*.png
 .ipynb_checkpoints/
 .env
+formal/.lake/

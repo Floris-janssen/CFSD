@@ -13,6 +13,14 @@
    - Always run `pytest -q tests/test_smoke_cpu.py` locally after any edit to `cfsd/` before committing or pushing to GitHub.
    - Stamp `git rev-parse --short HEAD` into every checkpoint and `v4_registry.json` entry.
 
-3. **Category-Agnostic Novelty Mandate:**
-   - Never hardcode chair-specific heuristics (e.g., $y < 0.05$ axis masks or text labels inside Phases 1–2). Use unsupervised 3D Gaussian spatial anchors and curvature/thin-slab sampling that generalize to any 3D category.
+3. **Category-Agnostic Novelty Mandate ($\ge 70\%$ Publishable Novelty):**
+   - Never hardcode chair-specific heuristics (e.g., $y < 0.05$ axis masks or text labels inside Phases 1–2). Use unsupervised 3D Gaussian spatial anchors and curvature/thin-slab sampling that generalize to any 3D category (verified on Chairs + Airplanes + Tables).
    - Keep Stage 3 (Fisher-Riemannian Spectral VAE) as Pillar 2 to distinguish CFSD from direct weight-space diffusion (HyperDiffusion, mLoRA-Asym).
+   - Keep genuine cross-channel linear weight-matrix modulation ($U_l R_l V_l^\top$ / Frobenius-isometric weight atoms) — never collapse Pillar 1 into shift-only or diagonal-only FiLM/Spatial Functa modulation.
+
+4. **Mandatory Experiment & Failure Ledger (`docs/EXPERIMENT_AND_FAILURE_LEDGER.md`):**
+   - After EVERY Gate 0–4 run (PASS or FAIL), append a permanent entry to `docs/EXPERIMENT_AND_FAILURE_LEDGER.md` containing: git commit, hardware, config diff, full JSON metrics, mathematical root-cause analysis, and visual audit notes. Never delete failed runs.
+
+5. **Formal Verification Lock (`formal/` Lean 4):**
+   - Core linear-algebraic and compression theorems (Frobenius isometry, gauge-free linearity vs. bilinear LoRA cross-terms, spatial anchor leakage bound, Fisher-Riemannian SVD compression optimality, Lipschitz distortion & APG contraction) are formally proved in Lean 4 under `formal/`.
+   - Whenever a core mathematical formulation in `cfsd/models/` changes, update the corresponding Lean proof and verify `lake build` passes with zero `sorry`s.

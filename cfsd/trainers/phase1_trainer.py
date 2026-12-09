@@ -58,7 +58,9 @@ def train_phase1_v4(
         omega_local=cfg_p1["omega_local"],
         r_prior=cfg_p1["r_prior"],
         init_anchors_mu=init_mu,
-        core_mode=cfg_p1.get("core_mode", "svd_diag"),
+        core_mode=cfg_p1.get("core_mode", "weight_atoms"),
+        k_global=int(cfg_p1.get("k_global", 256)),
+        k_local=int(cfg_p1.get("k_local", 96)),
     ).to(device)
     theta_bank = nn.Parameter(torch.zeros(N_TR, model.code_dim, device=device))
 
@@ -111,9 +113,10 @@ def train_phase1_v4(
         pu, su = tr_un_d[bi][:, iu, :3].float(), tr_un_d[bi][:, iu, 3:].float()
 
         bases = model.get_ortho_bases()
-        pred_g = model(pg, th, cached_bases=bases)
-        pred_s = model(ps, th, cached_bases=bases)
-        pred_u = model(pu, th, cached_bases=bases)
+        atoms = model.get_atom_bases()
+        pred_g = model(pg, th, cached_bases=bases, cached_atoms=atoms)
+        pred_s = model(ps, th, cached_bases=bases, cached_atoms=atoms)
+        pred_u = model(pu, th, cached_bases=bases, cached_atoms=atoms)
 
         l_zero = pred_g.abs().mean()
         ds_ = pred_s - ss
@@ -123,7 +126,7 @@ def train_phase1_v4(
 
         if step % 2 == 0:
             pe = torch.cat([ps[:, :96, :], pu[:, :64, :]], dim=1).detach().requires_grad_(True)
-            se = model(pe, th, cached_bases=bases)
+            se = model(pe, th, cached_bases=bases, cached_atoms=atoms)
             gr = torch.autograd.grad(se.sum(), pe, create_graph=True)[0]
             l_eik = (torch.sqrt((gr ** 2).sum(dim=-1) + 1e-12) - 1.0).abs().mean()
         else:

@@ -1,0 +1,81 @@
+# CFSD v4 Experiment & Failure Ledger (Permanent Ablation Memory)
+
+> **Policy:** Every gate execution (PASS or FAIL) is logged here permanently with its git commit, configuration diff, full metrics, mathematical diagnosis, and visual audit notes. Failed attempts are **never deleted** — they form the empirical foundation for ablation tables and postmortem proofs.
+
+---
+
+## Historical Baselines (v0–v3)
+
+| Version | Architecture (`code_dim`) | P2 Unseen `F@1%` | `512-D` Unseen SVD Var | S3 Unseen `F@1%` / `IoU` | P4 `1-NNA` / `1-Comp` | Failure / Lesson Summary |
+| :--- | :--- | :-: | :-: | :-: | :-: | :--- |
+| **v1** | Old watertighted ShapeNet ($[-0.85,0.85]^3$) | ~80% | 64.8% | 65.0% / 85.0% | 59.4% / 48.2% | External watertighting melted 5-star wheels & thin brackets before INR training. |
+| **v2.0** | $D=384, \omega \in [6,36]$, Kaiming `w_bases` | 85.9% | 58.6% | 54.1% / 66.9% | 64.2% / 31.1% | `w_base_fro` exploded to `[34.4, 27.2, 21.4]`; high $\omega=36$ phase-orthogonalized chairs; FP16 Fisher underflowed 60.7% of entries. |
+| **v2.2** | Stage 3 widened to `768-D` (`24×32`) | 85.9% | 58.6% | 54.6% / 66.4% | — / 25.2% | Confirmed VA-VAE (CVPR 2025): widening bottleneck injected 256-D of fine-band noise, crashing Phase 4 `1-Comp`. |
+| **v3** | $D=256$ Global dense `r=48` (`7,441-D`), smooth `w_bases` | 89.9% (`82.46%` on Gate 0 panel) | **51.3%** | **50.7%** / 63.6% | 61.5% / 46.7% | Global Fourier support caused `Sim(Din,Din) = -0.01`; `7,441 -> 512` (`14.5×`) collapsed Stage 3 visually (melting legs, backrest holes, `c=6` shards). |
+
+---
+
+## CFSD v4 Runs (Contract-Gated Chronological Log)
+
+### Run 0 — Gate 0: Shaded Mesh Yardstick (`12f723a`) — **PASSED**
+- **Hardware:** Tesla T4 (`sm_75`), ~50s.
+- **Metrics:** `v3_p2_f1_pct = 82.46%`, `v3_s3_f1_pct = 50.70%`.
+- **Visual Audit (`gate0_v3_shaded_mesh_audit.png`):** Anti-aliased solid triangle renderer cleanly resolves thin tubular frames and legs with zero point-splat speckling. Confirmed v3 Stage 3 shatters `#0` into `c=6` (`36.4%`), punches a hole in `#3`'s backrest (`50.4%`), and melts `#2`/`#6`/`#7` bases.
+
+---
+
+### Try 1 — Gate 1: Localized Dense `r_g=24, 8×12` (`12f723a`) — **FAILED [KEPT FOR ABLATION]**
+- **Config:** `core_mode=dense`, `code_dim=5,929`, $\omega_{\text{glob}}\in[2,6]$, $\omega_{\text{loc}}\in[8,16]$, `eik_weight=0.10`, `wbase_wd=5e-3`, `dw_out` gain `1.0`.
+- **Metrics:** `max_wbase_fro = 11.36` (PASS), `unseen16_clean_f1_pct = 75.38%`, `noise15_1comp_pct = 56.2%` (**FAIL** $<70\%$), `locality_leak_ratio = 0.0896` (PASS), `midpoint_wt_pct = 100.0%`, `midpoint_eikmae = 0.3025` (**FAIL** $>0.24$).
+- **Mathematical Diagnosis:** $\omega_{\text{loc}}$ up to `16.0` combined with weak surface-only Eikonal (`0.10` every 2nd step, zero off-surface points) allowed off-surface gradient oscillations, spawning floating zero-level blobs under `+15%` noise and inflating midpoint Eikonal error. Spatial anchors immediately achieved `< 9%` leak.
+
+---
+
+### Try 2 — Gate 1: Lower $\omega\le 12$ + Isotropic `code_noise_std=0.05` (`a1f34e0`) — **FAILED [KEPT FOR ABLATION]**
+- **Config Diff:** $\omega_{\text{loc}}\in[6,12]$, `phase1.eik_weight=0.25` (mixed surface+uniform), `code_noise_std=0.05`, `phase2.eik_weight=0.15`.
+- **Metrics:** `max_wbase_fro = 13.26` (**FAIL** $>13.0$), `unseen16_clean_f1_pct = 75.75%`, `noise15_1comp_pct = 37.5%` (**FAIL**), `locality_leak_ratio = 0.0134` (PASS, 7× tighter), `midpoint_eikmae = 0.2773` (**FAIL**).
+- **Mathematical Diagnosis:** `dw_out` (256 params) and `db_out` (1 scalar) had unscaled gain `1.0` (natural RMS ~10× smaller than `R_local`). Adding isotropic noise proportional to global `code_rms` blasted the output layer with ~150% relative noise during training and evaluation, forcing `w_bases` norms upward and shattering noisy meshes.
+
+---
+
+### Try 3 — Gate 1: Output Gain Balancing (`0.10× dw_out/db_out`) (`c0e55df`) — **FAILED (HAIRLINE) [KEPT FOR ABLATION]**
+- **Config Diff:** Scaled `dw_out` and `db_out` by `0.10` (linear, gauge-preserving), removed isotropic `code_noise_std=0.0`, `wbase_wd=1.5e-2`, `phase1.eik_weight=0.35`, `phase2.eik_weight=0.25`.
+- **Metrics:** `max_wbase_fro = 13.20` (**FAIL** by `0.20`), `unseen16_clean_f1_pct = 78.88%`, `clean_1comp_pct = 93.8%` (15/16!), `noise15_1comp_pct = 68.8%` (**FAIL** by 1 chair), `locality_leak_ratio = 0.0729` (PASS), `midpoint_wt_pct = 100.0%`, `midpoint_eikmae = 0.2395` (**PASS**).
+- **Mathematical Diagnosis:** Output-gain balancing jumped `noise15_1comp_pct` by `+31.3%` (`37.5% -> 68.8%`) and `clean_f1` by `+3.1%`. Under `AdamW`, `lr * wd = 1.2e-5` yielded only ~5% decay over 4,500 steps, leaving `max_wbase_fro` 0.20 above `13.0`.
+
+---
+
+### Try 4 — Gate 1: Stronger `wbase_wd=0.10` + `std_l=0.035` + `0.20× R_in` (`a55f33c`) — **FAILED (BY 0.011 MidEik) [KEPT FOR ABLATION]**
+- **Config Diff:** `wbase_wd=0.10`, base init `std_l = 0.035 * 0.82^l`, input gain `0.20`, `phase1.eik_weight=0.38`, `phase2.eik_weight=0.28`.
+- **Metrics:** `max_wbase_fro = 9.62` (PASS), `unseen16_clean_f1_pct = 78.15%`, `clean_1comp_pct = 87.5%`, `noise15_1comp_pct = 75.0%` (**PASS**), `locality_leak_ratio = 0.0772` (PASS), `midpoint_wt_pct = 100.0%`, `midpoint_eikmae = 0.2513` (**FAIL** by `0.0113`).
+- **Visual Audit (`gate1_a55f33c.png`):** `#1` (`90.4% c=1`) and `#3` (`66.5% c=1`, beating v3 P2's `61.9% c=3`) hold geometry cleanly under `+15%` noise.
+- **Mathematical Diagnosis:** `phase2_fitter.py` computed tetrahedral FD Eikonal only on near-surface points (`ps`), leaving off-surface gradients unconstrained where linear midpoints cross zero.
+
+---
+
+### Try 5 — Gate 1 (**PASSED**) & Gate 2 (**FAILED**): Off-Surface Tetrahedral Eikonal on `5,929-D` Dense (`4c78d07`)
+- **Config Diff:** Mixed near-surface + uniform off-surface points (`ps[:, :96]` + `pu[:, :64]`) in `phase2_fitter.py` tetrahedral Eikonal; `wbase_wd=0.07`, `phase1.eik_weight=0.45`, `phase2.eik_weight=0.42`.
+- **Gate 1 Metrics (ALL PASSED):** `max_wbase_fro = 10.41`, `unseen16_clean_f1_pct = 78.58%`, `clean_1comp_pct = 87.5%`, `noise15_1comp_pct = 81.2%` (13/16!), `locality_leak_ratio = 0.0917`, `midpoint_wt_pct = 100.0%`, `midpoint_eikmae = 0.2250`.
+- **Gate 2 Metrics (595 train chairs, FAILED):** `p2_unseen16_f1_pct = 79.38%` (`82.80%` in diagnostic at `1400` steps / `lr=0.025` / `eik=0.15`), `svd_unseen16_f1_pct = 57.80%`, `svd_unseen_val_var_pct = 62.73%` (+11.4 pts over v3's `51.3%`, target `>= 72%`), `sim_dining_dining = +0.0386`, `sim_dining_swivel = -0.0116`, `semantic_cluster_gap = +0.0502` (target `>= +0.10`).
+- **Visual Audit (`gate2_4c78d07.png`):** Zero-training linear SVD-512D already outperformed v3's trained Stage 3 VAE visually on every single chair (`#0` tubular frame intact, `#3` no backrest hole, `#5` `94.4% c=1`).
+- **Mathematical Diagnosis:** `5,929-D` (`11.6×` compression ratio to `512-D`) still had excess cross-layer/cross-anchor nullspace drift during unconstrained per-shape Phase 2 Adam fitting.
+
+---
+
+### Try 6 — Gate 1 & L4 Per-Block Diagnostic: Compact Dense `r_g=16, 8×8` (`2,897-D`) (`ad81620`) — **FAILED [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`).
+- **Config Diff:** `r_in=24`, `r_global=16`, `r_local=8` (`code_dim=2,897`), $\omega_{\text{glob}}\in[1.5,4.5]$, $\omega_{\text{loc}}\in[4.5,9.5]$, `phase2.lr=2.5e-2`, `reg_weight=2e-2`.
+- **Gate 1 Metrics:** `max_wbase_fro = 10.94`, `unseen16_clean_f1_pct = 76.96%`, `clean_1comp_pct = 75.0%`, `noise15_1comp_pct = 56.2%` (**FAIL**), `locality_leak_ratio = 0.0154` (PASS), `midpoint_eikmae = 0.2409` (**FAIL**).
+- **L4 595-Chair Probe & Per-Block Breakdown:** `ValVar` jumped to **`71.10%`** (`+8.4` pts over Try 5, `+19.8` pts over v3!), `Gap = +0.0655`, `SVD512_F1 = 57.03%`, `P2_F1 = 77.82%`.
+  - `R_in (72)`: `EffR=19.9`, `Gap=+0.0884` | `c_in (24)`: `EffR=11.8`, `Gap=+0.1248` | `dw_out (256)`: `EffR=52.5`, `Gap=+0.0685` | `db_out (1)`: `Gap=+0.2563`
+  - `R_global (768)`: **`EffR=180.9`**, `Gap=+0.0758` | `R_local (1536)`: **`EffR=243.2`**, `Gap=+0.0596`.
+- **Mathematical Diagnosis:** Proved cutting `code_dim` dramatically lifts `512-D` variance (`51.3% -> 62.7% -> 71.1%`), **but** dense `R_g`/`R_loc` still harbor high per-shape effective rank while shrinking `r_local` to `8` starved local expressivity (`P2 F@1% = 77.8%`, `Clean 1C = 75.0%`).
+
+---
+
+### Try 7 — Gate 1: Pure Diagonal `svd_diag` `r_g=64, 8×24` (`1,921-D`, Full Rank 256) (`ad829ac`) — **FAILED [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 3.08m.
+- **Config Diff:** `core_mode=svd_diag` ($\Delta W_l(x) = U_l \text{diag}(s_l(x)) V_l^\top$), `r_global=64`, `r_local=24`, `code_dim=1,921`, 256 stratified pilot chairs, `5000` steps.
+- **Gate 1 Metrics:** `max_wbase_fro = 12.10` (`w_base_spectral_norms = [4.847, 4.05, 1.349]`, `max_qr_ortho_err = 8e-7`), `unseen16_clean_f1_pct = 69.34%` (**-9.2 pts** vs Try 5!), `unseen16_ucd2 = 0.000370`, `clean_1comp_pct = 68.8%` (`clean_mean_components = 7.312`!), `clean_eikmae = 0.3053`, `noise05/15/25_1comp = 37.5% / 37.5% / 31.2%` (**FAIL**), `locality_leak_ratio = 0.0132` (reverse `0.1842`), `midpoint_wt_pct = 100.0%`, `midpoint_1comp_pct = 87.5%`, `midpoint_eikmae = 0.2655` (**FAIL**).
+- **Mathematical Diagnosis:** Removing off-diagonal cross-channel matrix coupling (`svd_diag`) destroys 3D nonlinear SDF expressivity and spawns floating high-frequency speckles (`clean_mean_components = 7.3`). Additionally, diagonal-only modulation risks reviewer conflation with FiLM / Spatial Functa (ICML 2023), reducing publishable novelty.
+- **Next Architectural Direction (Try 8):** **Frobenius-Isometric Localized Weight-Atom Canonical Frame (`1,024-D`)** — preserves Try 5's full cross-channel matrices (`r_g=24`, `8×12`) spanned by QR-orthonormal matrix-atom dictionaries ($K_0=256$ global + $8 \times 96$ local), achieving exact Frobenius isometry $\|\Delta W(\alpha)-\Delta W(\beta)\|_F = \|\alpha-\beta\|_2$ and a `2.0×` compression ratio into Stage 3's `512-D` bottleneck.

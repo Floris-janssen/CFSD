@@ -76,6 +76,21 @@ def main():
         V = sd[f"V_{l}"].float()
         ortho_errs.append(float((U.T @ U - torch.eye(U.shape[1])).abs().max().item()))
         ortho_errs.append(float((V.T @ V - torch.eye(V.shape[1])).abs().max().item()))
+    frob_iso_err = 0.0
+    if inr.core_mode == "weight_atoms":
+        Qg = sd["Q_glob"].float()
+        Ql = sd["Q_loc"].float()
+        ortho_errs.append(float((Qg.T @ Qg - torch.eye(Qg.shape[1])).abs().max().item()))
+        for m in range(Ql.shape[0]):
+            ortho_errs.append(float((Ql[m].T @ Ql[m] - torch.eye(Ql.shape[2])).abs().max().item()))
+        # Numerical verification of Lean 4 Theorem 1: ||Q_glob (a - b)||_2^2 == ||a - b||_2^2 & ||Q_loc (a - b)||_F^2 == ||a - b||_2^2
+        a_t, b_t = torch.randn(2, inr.code_dim, device=device).chunk(2, dim=0)
+        d_raw_g = torch.matmul((a_t[:, : inr.k_global] - b_t[:, : inr.k_global]), inr.Q_glob.T)
+        e_g = abs(float(d_raw_g.pow(2).sum().item()) - float((a_t[:, : inr.k_global] - b_t[:, : inr.k_global]).pow(2).sum().item()))
+        da_l = (a_t[:, inr.k_global :] - b_t[:, inr.k_global :]).view(1, inr.num_anchors, inr.k_local)
+        d_raw_l = torch.einsum("bmk,mdk->bmd", da_l, inr.Q_loc)
+        e_l = abs(float(d_raw_l.pow(2).sum().item()) - float(da_l.pow(2).sum().item()))
+        frob_iso_err = max(e_g, e_l) / max(1.0, float((a_t - b_t).pow(2).sum().item()))
     max_qr_ortho_err = max(ortho_errs)
 
     # Fit 16 unseen validation chairs using Phase 2 fitter config
@@ -122,14 +137,20 @@ def main():
         sdf_ref = inr(pts_probe, th_val_d[:4]).squeeze(-1)
 
         parts_lo = [p.clone() for p in parts]
-        parts_lo[4][:, :, :4] = parts_lo[4][:, :, :4] + torch.randn_like(parts_lo[4][:, :, :4]) * 0.25
-        parts_lo[5][:, :, :4] = parts_lo[5][:, :, :4] + torch.randn_like(parts_lo[5][:, :, :4]) * 0.25
+        if inr.core_mode == "weight_atoms":
+            parts_lo[1][:, :4, :] = parts_lo[1][:, :4, :] + torch.randn_like(parts_lo[1][:, :4, :]) * 0.25
+        else:
+            parts_lo[4][:, :, :4] = parts_lo[4][:, :, :4] + torch.randn_like(parts_lo[4][:, :, :4]) * 0.25
+            parts_lo[5][:, :, :4] = parts_lo[5][:, :, :4] + torch.randn_like(parts_lo[5][:, :, :4]) * 0.25
         dsdf_lo = (inr(pts_probe, inr.pack_codes(parts_lo)).squeeze(-1) - sdf_ref).abs()
         locality_leak = float(dsdf_lo[pts_probe[:, :, 1] > 0.25].mean().item()) / max(1e-6, float(dsdf_lo[pts_probe[:, :, 1] < -0.25].mean().item()))
 
         parts_hi = [p.clone() for p in parts]
-        parts_hi[4][:, :, 4:] = parts_hi[4][:, :, 4:] + torch.randn_like(parts_hi[4][:, :, 4:]) * 0.25
-        parts_hi[5][:, :, 4:] = parts_hi[5][:, :, 4:] + torch.randn_like(parts_hi[5][:, :, 4:]) * 0.25
+        if inr.core_mode == "weight_atoms":
+            parts_hi[1][:, 4:, :] = parts_hi[1][:, 4:, :] + torch.randn_like(parts_hi[1][:, 4:, :]) * 0.25
+        else:
+            parts_hi[4][:, :, 4:] = parts_hi[4][:, :, 4:] + torch.randn_like(parts_hi[4][:, :, 4:]) * 0.25
+            parts_hi[5][:, :, 4:] = parts_hi[5][:, :, 4:] + torch.randn_like(parts_hi[5][:, :, 4:]) * 0.25
         dsdf_hi = (inr(pts_probe, inr.pack_codes(parts_hi)).squeeze(-1) - sdf_ref).abs()
         rev_locality_leak = float(dsdf_hi[pts_probe[:, :, 1] < -0.25].mean().item()) / max(1e-6, float(dsdf_hi[pts_probe[:, :, 1] > 0.25].mean().item()))
 
@@ -175,6 +196,7 @@ def main():
         "max_wbase_fro": max_fro,
         "w_base_spectral_norms": spec_norms,
         "max_qr_ortho_err": round(max_qr_ortho_err, 7),
+        "frob_isometry_rel_err": round(frob_iso_err, 7),
         "unseen16_clean_f1_pct": round(float(np.mean(clean_f1)), 2),
         "unseen16_ucd2": round(float(np.nanmean(clean_cd)), 6),
         "clean_1comp_pct": round(100.0 * float(np.mean([c == 1 for c in clean_comps])), 1),
