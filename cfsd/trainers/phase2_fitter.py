@@ -25,7 +25,9 @@ def fit_batch_cores_and_fp32_fisher(
 
     B = gt_b.shape[0]
     gt_d, sf_d, un_d = gt_b.to(device), sf_b.to(device), un_b.to(device)
-    N_G, N_S, N_U, N_E, EIK_EPS = min(1024, gt_d.shape[1]), min(1024, sf_d.shape[1]), min(512, un_d.shape[1]), min(128, sf_d.shape[1]), 4.0e-3
+    N_G, N_S, N_U, EIK_EPS = min(1024, gt_d.shape[1]), min(1024, sf_d.shape[1]), min(512, un_d.shape[1]), 4.0e-3
+    N_ES, N_EU = min(96, sf_d.shape[1]), min(64, un_d.shape[1])
+    N_E = N_ES + N_EU
     tet_off = (tet_dirs * EIK_EPS).view(1, 1, 4, 3)
 
     theta = nn.Parameter(init_mean_dev.expand(B, -1).clone())
@@ -46,7 +48,8 @@ def fit_batch_cores_and_fp32_fisher(
 
         do_eik = (step % 2 == 0)
         if do_eik:
-            p_tet = (ps[:, :N_E, :].unsqueeze(2) + tet_off).reshape(B, N_E * 4, 3)
+            p_eik = torch.cat([ps[:, :N_ES, :], pu[:, :N_EU, :]], dim=1)
+            p_tet = (p_eik.unsqueeze(2) + tet_off).reshape(B, N_E * 4, 3)
             pts_all = torch.cat([pg, ps, pu, p_tet], dim=1)
         else:
             pts_all = torch.cat([pg, ps, pu], dim=1)

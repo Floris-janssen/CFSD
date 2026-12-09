@@ -19,8 +19,8 @@ phase1:
   batch_size: 16
   lr_base: 1.5e-3
   lr_codes: 1.0e-2
-  wbase_wd: 0.10
-  eik_weight: 0.38
+  wbase_wd: 0.07
+  eik_weight: 0.45
   asym_weight: 4.0
   code_noise_std: 0.0
 
@@ -30,7 +30,7 @@ phase2:
   lr: 1.5e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.28
+  eik_weight: 0.42
   reg_weight: 1.0e-4
   fisher_probes: 8
   fisher_pts: 512
