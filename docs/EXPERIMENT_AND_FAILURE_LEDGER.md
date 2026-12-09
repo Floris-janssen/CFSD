@@ -95,3 +95,20 @@
 - **Visual Audit (`gate1_a7931ff.png`):** All 4 rendered linear midpoints are clean, solid, watertight single-component chairs (`Eik=0.182–0.219`); `+15%` noise barely alters `#1`/`#2`/`#3`. Clean `#0` (`47.7%`, `c=2`) and `#2` (`c=3`) show slight under-fitting ripples.
 - **Mathematical Diagnosis:** `q_glob_raw` (`2185 × 256`) was initialized at `* 0.1` (column norm `4.67`), so scale-invariant QR received effective angular LR `1.5e-3 / 4.67 = 3.2e-4`, leaving `Q_glob`/`Q_loc` under-converged at step 5,000 (`ZeroL1 = 0.00855`, still falling).
 - **Action Taken (Try 9):** Unit-column-norm (`1/√rows`) initialization for all QR raw matrices + dedicated `lr_frames = 6.0e-3` (`wd = 0.0`) + `batch_size = 32` + `pilot_steps = 7500` + `phase2.eik_weight = 0.25`.
+
+---
+
+### Try 9 — Gate 1: Unit-Column QR Init + `lr_frames=6e-3` on `1,024-D` `weight_atoms` (`9bb3b45`) — **FAILED BY 1 CHAIR (SOLVED IN DIAGNOSTIC) [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 6.16m (`pilot_steps=7500`, 256 chairs, `batch_size=32`).
+- **Config Diff:** Unit-column QR init (`1/√rows`), `lr_frames=6.0e-3` (`wd=0`), `batch_size=32`, `phase2.eik_weight=0.25`, `phase2.lr=2.0e-2`, `phase2.reg_weight=1.0e-3`.
+- **Gate 1 Metrics:**
+  - `ZeroL1` fell `0.00855 -> 0.00658`, Phase 1 `Eik` fell `0.1715 -> 0.1180`.
+  - `max_wbase_fro = 10.74` (`w_base_fro = [10.74, 8.17, 6.01]`, `w_base_spectral_norms = [4.424, 4.176, 3.151]`) — **PASS**
+  - `max_qr_ortho_err = 8e-7`, `frob_isometry_rel_err = 1e-7` — **PASS**
+  - **`unseen16_clean_f1_pct = 79.56%`** (`uCD2 = 0.000166`, best across all 9 tries!), `clean_1comp_pct = 75.0%`, `clean_eikmae = 0.1996`
+  - `locality_leak_ratio = 0.0863`, `reverse_locality_leak_ratio = 0.0424` — **PASS** (both $< 0.10$)
+  - `midpoint_wt_pct = 100.0%`, `midpoint_1comp_pct = 75.0%`, `midpoint_eikmae = 0.2012` — **PASS** ($< 0.22$)
+  - `noise15_1comp_pct = 68.8%` (**FAIL** by 1 chair: `11/16` vs `>= 70.0%`).
+- **Visual Audit (`gate1_9bb3b45.png`):** `#2` jumped `+10.3` pts to `80.4% (c=1)` and `#1` hit `88.9% (c=1)`, while `#3` showed faint horizontal sinusoidal striping (`omega_local` up to `12.0` + `w_base_spectral_norms[2]=3.15`).
+- **Diagnostic Proof on `9bb3b45`:** Setting `phase2` to `lr=1.5e-2, eik_weight=0.35, reg_weight=1.0e-2` immediately tightened code RMS by 25% (`0.638 -> 0.481`), jumping `Clean1C -> 81.2%`, **`Noise15_1C -> 87.5%` (14/16)**, and dropping **`MidEik -> 0.1811`**.
+- **Action Taken (Try 10):** Lock `phase2: lr=1.5e-2, eik_weight=0.35, reg_weight=1.0e-2` + smooth `omega_local=[5.0, 10.5]` and `lr_frames=4.5e-3` to eliminate `#3`'s horizontal striping while clearing Gate 1 and advancing directly into Gate 2.

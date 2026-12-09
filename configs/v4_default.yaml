@@ -14,14 +14,14 @@ phase1:
   r_local: 12
   k_global: 256
   k_local: 96
-  omega_global: [2.0, 6.0]
-  omega_local: [6.0, 12.0]
+  omega_global: [2.0, 5.5]
+  omega_local: [5.0, 10.5]
   r_prior: 0.45
   train_subset: 512
   steps: 8000
   batch_size: 32
   lr_base: 1.5e-3
-  lr_frames: 6.0e-3
+  lr_frames: 4.5e-3
   lr_codes: 1.0e-2
   wbase_wd: 0.07
   eik_weight: 0.45
@@ -31,11 +31,11 @@ phase1:
 phase2:
   steps: 1200
   batch_chairs: 43
-  lr: 2.0e-2
+  lr: 1.5e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.25
-  reg_weight: 1.0e-3
+  eik_weight: 0.35
+  reg_weight: 1.0e-2
   fisher_probes: 8
   fisher_pts: 512
 
