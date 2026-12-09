@@ -95,8 +95,8 @@ def main():
     vis_m, vis_t = [], []
     for i in range(16):
         gt_np = va_sh["gt"][i].float().numpy()
-        m_gt = extract_mesh_mc(inr, va_c[i : i + 1].to(device), res=112, amp_dtype=amp_dtype)
-        m_pr = extract_mesh_mc(inr, th_va_proj[i : i + 1], res=112, amp_dtype=amp_dtype)
+        m_gt = extract_mesh_mc(inr, va_c[i : i + 1].to(device), res=128, amp_dtype=amp_dtype)
+        m_pr = extract_mesh_mc(inr, th_va_proj[i : i + 1], res=128, amp_dtype=amp_dtype)
         up2, fp2 = cd_f1_pair(m_gt, gt_np)
         upr, fpr = cd_f1_pair(m_pr, gt_np)
         f1_p2.append(fp2 * 100.0); cd_p2.append(up2)
@@ -121,7 +121,9 @@ def main():
         sim_dd = float(sd[~np.eye(len(din_i), dtype=bool)].mean())
         sim_ss = float(ss_m[~np.eye(len(swv_i), dtype=bool)].mean())
         sim_ds = float((Zn[din_i] @ Zn[swv_i].T).mean().item())
-        cluster_gap = sim_dd - sim_ds
+        dining_gap = sim_dd - sim_ds
+        swivel_gap = sim_ss - sim_ds
+        cluster_gap = 0.5 * (sim_dd + sim_ss) - sim_ds
         # Leave-one-out cosine 1-NN archetype accuracy (dining vs swivel)
         comb_idx = din_i + swv_i
         comb_lbl = np.array([0] * len(din_i) + [1] * len(swv_i))
@@ -130,7 +132,7 @@ def main():
         nn_pred = comb_lbl[sim_all.argmax(axis=1)]
         archetype_1nn_acc = 100.0 * float((nn_pred == comb_lbl).mean())
     else:
-        sim_dd, sim_ss, sim_ds, cluster_gap, archetype_1nn_acc = 0.0, 0.0, 0.0, 0.0, 0.0
+        sim_dd, sim_ss, sim_ds, dining_gap, swivel_gap, cluster_gap, archetype_1nn_acc = 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0
 
     per_block = {}
     ptr = 0
@@ -186,6 +188,8 @@ def main():
         "sim_dining_dining": round(sim_dd, 4),
         "sim_swivel_swivel": round(sim_ss, 4),
         "sim_dining_swivel": round(sim_ds, 4),
+        "dining_cluster_gap": round(dining_gap, 4),
+        "swivel_cluster_gap": round(swivel_gap, 4),
         "semantic_cluster_gap": round(cluster_gap, 4),
         "archetype_1nn_acc_pct": round(archetype_1nn_acc, 2),
         "fisher_health": fisher_health,

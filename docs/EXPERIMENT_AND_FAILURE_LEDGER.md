@@ -112,3 +112,24 @@
 - **Visual Audit (`gate1_9bb3b45.png`):** `#2` jumped `+10.3` pts to `80.4% (c=1)` and `#1` hit `88.9% (c=1)`, while `#3` showed faint horizontal sinusoidal striping (`omega_local` up to `12.0` + `w_base_spectral_norms[2]=3.15`).
 - **Diagnostic Proof on `9bb3b45`:** Setting `phase2` to `lr=1.5e-2, eik_weight=0.35, reg_weight=1.0e-2` immediately tightened code RMS by 25% (`0.638 -> 0.481`), jumping `Clean1C -> 81.2%`, **`Noise15_1C -> 87.5%` (14/16)**, and dropping **`MidEik -> 0.1811`**.
 - **Action Taken (Try 10):** Lock `phase2: lr=1.5e-2, eik_weight=0.35, reg_weight=1.0e-2` + smooth `omega_local=[5.0, 10.5]` and `lr_frames=4.5e-3` to eliminate `#3`'s horizontal striping while clearing Gate 1 and advancing directly into Gate 2.
+
+---
+
+### Try 10 — Gate 1 (**PASSED ALL CONTRACTS**) & Gate 2 (**89.38% ValVar / 73.83% SVD-512D F@1% / 93.86% 1-NN, FAILED P2 F@1% & Dining Gap**) (`8ce4cdd`)
+- **Hardware:** NVIDIA L4 (`sm_89`), 6.21m Gate 1 + ~20m Gate 2 (10 shards = 850 train chairs).
+- **Config Diff:** `core_mode=weight_atoms`, `code_dim=1,024` (`k_global=256, k_local=96`), $\omega_{\text{glob}}\in[2,5.5]$, $\omega_{\text{loc}}\in[5,10.5]$, `lr_frames=4.5e-3`, `phase2: lr=1.5e-2, eik=0.35, reg=1e-2`.
+- **Gate 1 Metrics (ALL PASSED, including strict `cfsd_contracts.md`):**
+  - `max_wbase_fro = 11.12` (`w_base_fro = [11.12, 8.45, 5.53]`, `w_base_spectral_norms = [4.477, 3.803, 2.195]`) — **PASS**
+  - `max_qr_ortho_err = 8e-7`, `frob_isometry_rel_err = 1e-7` — **PASS**
+  - `unseen16_clean_f1_pct = 78.90%`, `uCD2 = 0.000176`, `clean_1comp = 75.0%` (`mc = 1.50`), `clean_eikmae = 0.1853`
+  - `noise05/15/25_1comp = 81.2% / 75.0% / 75.0%` (`noise15_f1 = 73.44%`) — **PASS** (even at `+25%` noise!)
+  - `locality_leak_ratio = 0.0206` (2.1%), `reverse_locality_leak_ratio = 0.0472` (4.7%) — **PASS**
+  - `midpoint_wt_pct = 100.0%`, `midpoint_1comp_pct = 87.5%`, `midpoint_eikmae = 0.1923` — **PASS** ($< 0.22$)
+- **Gate 2 Metrics (850 train chairs, `k=512`):**
+  - **`svd_unseen_val_var_pct = 89.38%`** (`k=64: 54.1%`, `128: 64.4%`, `256: 76.6%`, `384: 84.3%`, `512: 89.4%`) — **MASSIVE PASS** (`+38.1` pts over v3's `51.3%`!)
+  - **`svd_unseen16_f1_pct = 73.83%`** (`uCD2 = 0.000242`, `1-Comp = 75.0%`, `Eik = 0.1572`) — **PASS** ($\ge 70\%$, zero VAE!)
+  - **`archetype_1nn_acc_pct = 93.86%`** | `sim_swivel_swivel = +0.1343`, `sim_dining_swivel = -0.0128` (`Swivel Gap = +0.1471`), `sim_dining_dining = +0.0535` (`Dining Gap = +0.0663`, **FAIL** $< +0.10$)
+  - `fisher_health`: `tempered_median = 1.0`, `pct_clamped_low = 4.33%`, `pct_clamped_high = 0.87%` (zero FP16 underflow!)
+  - `p2_unseen16_f1_pct = 78.38%` (`1-Comp = 81.2%`, `Eik = 0.1878`, **FAIL** $< 85\%$).
+- **Visual Audit (`gate2_8ce4cdd.png`):** Zero-training linear SVD-512D dramatically outperformed v3's trained Stage 3 VAE on all 8 chairs (`#1` `85.9%`, `#4` `84.7%`, `#5` `96.4%`, `#0`/`#2` tubular frames intact, `#7` all 4 legs crisp). Mild horizontal backrest striping remained on `#3`, and complex chairs `#0, #3, #6` showed under-capacity from training `1,024` atoms on only `256` pilot chairs.
+- **Action Taken (Try 11):** Train Phase 1 on **`1,024` stratified chairs** (64 shards × 16, `9,000` steps) so all `1,024` weight atoms are fully populated; rebalance `k_global=320, k_local=88` with global-first L2 prior (`3.5×` on `a_local`), add `wd=1e-2` on `w_in` with $\omega_{\text{loc}}\in[4.5, 9.5]$, evaluate Gate 1/2 at standard `res=128` with `phase2: lr=1.8e-2, eik=0.25, reg=6e-3`.

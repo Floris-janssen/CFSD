@@ -20,8 +20,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default="configs/v4_default.yaml")
     ap.add_argument("--drive_root", required=True)
-    ap.add_argument("--pilot_steps", type=int, default=7500)
-    ap.add_argument("--n_pilot_shards", type=int, default=32, help="32 shards x 8 = 256 stratified train chairs")
+    ap.add_argument("--pilot_steps", type=int, default=9000)
+    ap.add_argument("--n_pilot_shards", type=int, default=64, help="64 shards x 16 = 1,024 stratified train chairs")
+    ap.add_argument("--chairs_per_shard", type=int, default=16)
     ap.add_argument("--force", action="store_true", help="Force retrain even if checkpoint matches git commit")
     args = ap.parse_args()
 
@@ -41,7 +42,8 @@ def main():
     gts, sfs, uns = [], [], []
     for sh in idx_d["splits"]["train"]["shards"][: args.n_pilot_shards]:
         d = safe_load(sh["shard_pt"])
-        gts.append(d["gt"][:8]); sfs.append(d["surf"][:8]); uns.append(d["unif"][:8])
+        k_s = args.chairs_per_shard
+        gts.append(d["gt"][:k_s]); sfs.append(d["surf"][:k_s]); uns.append(d["unif"][:k_s])
     tr_gt, tr_sf, tr_un = torch.cat(gts), torch.cat(sfs), torch.cat(uns)
 
     va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
@@ -112,9 +114,9 @@ def main():
     vis_m, vis_t = [], []
     for i in range(16):
         gt_np = va_gt[i].float().numpy()
-        mc = extract_mesh_mc(inr, th_val_d[i : i + 1], res=112, amp_dtype=amp_dtype)
+        mc = extract_mesh_mc(inr, th_val_d[i : i + 1], res=128, amp_dtype=amp_dtype)
         m05 = extract_mesh_mc(inr, th_n05[i : i + 1], res=112, amp_dtype=amp_dtype)
-        m15 = extract_mesh_mc(inr, th_n15[i : i + 1], res=112, amp_dtype=amp_dtype)
+        m15 = extract_mesh_mc(inr, th_n15[i : i + 1], res=128, amp_dtype=amp_dtype)
         m25 = extract_mesh_mc(inr, th_n25[i : i + 1], res=112, amp_dtype=amp_dtype)
         uc, f1c = cd_f1_pair(mc, gt_np)
         _, f1n = cd_f1_pair(m15, gt_np)
