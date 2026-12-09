@@ -23,19 +23,19 @@ phase1:
   lr_base: 1.5e-3
   lr_frames: 5.0e-3
   lr_codes: 1.5e-2
-  wbase_wd: 0.08
-  eik_weight: 0.18
+  wbase_wd: 0.05
+  eik_weight: 0.25
   asym_weight: 4.0
   code_noise_std: 0.0
 
 phase2:
   steps: 1500
   batch_chairs: 43
-  lr: 2.2e-2
+  lr: 2.0e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.22
-  reg_weight: 3.0e-3
+  eik_weight: 0.18
+  reg_weight: 4.0e-3
   fisher_probes: 8
   fisher_pts: 512
 

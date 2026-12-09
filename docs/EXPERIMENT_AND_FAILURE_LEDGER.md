@@ -168,3 +168,18 @@
   - `locality_leak_ratio = 0.3054` (**FAIL** $> 0.12$; `reverse_locality_leak_ratio = 0.0707`).
 - **Mathematical Diagnosis:** (1) `anchors_log_sigma` had upper clamp `0.85` and `anchors_mu` trained at full `lr_base = 1.5e-3`, allowing a lower anchor's Gaussian envelope to stretch across the seat plane (violating Lean 4 Theorem 4's $g_m(x) \le \varepsilon$ precondition). (2) `phase1.eik_weight = 0.45` made `0.45 * l_eik = 0.059` >2× larger than `3.5 * l_zero = 0.026` at step 8,000, starving `Q_glob`/`Q_loc` of thin-surface convergence (`ZeroL1` stalled at `0.00709`).
 - **Action Taken (Try 13):** Clamp `anchors_sigma` to `[0.16, 0.36]` (init `0.32`) with slow anchor `lr = 2.0e-4` to enforce Lean 4 Theorem 4 by construction; rebalance `phase1.eik_weight = 0.18`, double Phase 1 surface sampling (`1024/1024`), `lr_codes = 1.5e-2`, `lr_frames = 5.0e-3`, `steps = 10000`.
+
+---
+
+### Try 13 — Gate 1: Bounded Anchor $\sigma \in [0.16, 0.36]$ on `1,280-D` `weight_atoms` (`0c6b18f`) — **FAILED BY 1 CHAIR + DIAGNOSTIC BREAKTHROUGH [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 10.66m (`pilot_steps=10000`, 1,024 chairs, `1024/1024` pts/step).
+- **Gate 1 Metrics:**
+  - `Phase 1 ZeroL1` hit new low **`0.00544`**.
+  - `max_wbase_fro = 9.72` (`[9.72, 6.62, 4.11]`), `max_qr_ortho_err = 9e-7`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`locality_leak_ratio = 0.0357`** (dropped 8.5× from `0.3054`!), `reverse_locality_leak_ratio = 0.0991` — **PASS** (both $< 0.10$)
+  - `midpoint_wt = 100.0%`, `midpoint_1comp = 75.0%`, `midpoint_eikmae = 0.2072` — **PASS** ($< 0.22$)
+  - `unseen16_clean_f1_pct = 78.11%`, `noise15_1comp_pct = 68.8%` (**FAIL** by 1 chair: `11/16`).
+- **Diagnostic Breakthrough (`task-424`):**
+  - `SEEN Train[:16] F@1% = 78.90%` vs `UNSEEN Val[:16] F@1% = 77.93%` (**only `+0.97%` generalization gap** — zero overfitting!).
+  - **Root cause of `~79%` ceiling:** Unnormalized Gaussian routing $\exp(-\frac{1}{2}\|(x-\mu_m)/\sigma_m\|^2)$ left severe spatial dead zones on wide/curved chairs (`max_m g_m(x)` had `mean=0.567`, `p10=0.312`, `min=0.057`, Chair `#0 p10=0.232`), attenuating local cores by 4–17× while summing $>2.5$ where anchors overlapped.
+- **Action Taken (Try 14):** Replace unnormalized $g_m(x)$ with **Partition-of-Unity Softmax Spatial Anchor Routing** ($\sum_{m=1}^M g_m(x) = 1$, $\sigma \in [0.18, 0.34]$), restore `wbase_wd=0.05`, `phase1.eik_weight=0.25`, `phase2: lr=2.0e-2, eik=0.18, reg=4e-3`.
