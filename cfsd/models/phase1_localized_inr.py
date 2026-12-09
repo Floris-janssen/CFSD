@@ -95,8 +95,8 @@ class LocalizedCanonicalINR_V4(nn.Module):
                 (self.k_global,),
                 (self.num_anchors, self.k_local),
             ]
-            self.q_glob_raw = nn.Parameter(torch.randn(self.d_glob_raw, self.k_global) * 0.1)
-            self.q_loc_raw = nn.Parameter(torch.randn(self.num_anchors, self.d_loc_raw, self.k_local) * 0.1)
+            self.q_glob_raw = nn.Parameter(torch.randn(self.d_glob_raw, self.k_global) / math.sqrt(self.d_glob_raw))
+            self.q_loc_raw = nn.Parameter(torch.randn(self.num_anchors, self.d_loc_raw, self.k_local) / math.sqrt(self.d_loc_raw))
         elif self.core_mode == "svd_diag":
             self.k_global = 0
             self.k_local = 0
@@ -135,7 +135,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
         om_g = torch.linspace(self.omega_global[0], self.omega_global[1], half)
         om_l = torch.linspace(self.omega_local[0], self.omega_local[1], self.hidden_dim - half)
         self.register_buffer("omega_vec", torch.cat([om_g, om_l], dim=0))
-        self.u_in_raw = nn.Parameter(torch.randn(self.hidden_dim, self.r_in) * 0.1)
+        self.u_in_raw = nn.Parameter(torch.randn(self.hidden_dim, self.r_in) / math.sqrt(self.hidden_dim))
 
         # Learned 3D spatial anchor envelopes (shared across dataset; frozen after Phase 1)
         mu0 = init_anchors_mu.float().clone() if init_anchors_mu is not None else _default_octant_anchors(self.num_anchors)
@@ -150,8 +150,8 @@ class LocalizedCanonicalINR_V4(nn.Module):
             std_l = 0.035 * (0.82 ** l)
             self.w_bases.append(nn.Parameter(torch.randn(self.hidden_dim, self.hidden_dim) * std_l))
             self.b_bases.append(nn.Parameter(torch.zeros(self.hidden_dim)))
-            self.u_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) * 0.1))
-            self.v_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) * 0.1))
+            self.u_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) / math.sqrt(self.hidden_dim)))
+            self.v_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) / math.sqrt(self.hidden_dim)))
 
         self.w_out_base = nn.Parameter(torch.randn(1, self.hidden_dim) * 0.01)
         self.b_out_base = nn.Parameter(torch.zeros(1))

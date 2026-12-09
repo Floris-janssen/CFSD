@@ -79,3 +79,19 @@
 - **Gate 1 Metrics:** `max_wbase_fro = 12.10` (`w_base_spectral_norms = [4.847, 4.05, 1.349]`, `max_qr_ortho_err = 8e-7`), `unseen16_clean_f1_pct = 69.34%` (**-9.2 pts** vs Try 5!), `unseen16_ucd2 = 0.000370`, `clean_1comp_pct = 68.8%` (`clean_mean_components = 7.312`!), `clean_eikmae = 0.3053`, `noise05/15/25_1comp = 37.5% / 37.5% / 31.2%` (**FAIL**), `locality_leak_ratio = 0.0132` (reverse `0.1842`), `midpoint_wt_pct = 100.0%`, `midpoint_1comp_pct = 87.5%`, `midpoint_eikmae = 0.2655` (**FAIL**).
 - **Mathematical Diagnosis:** Removing off-diagonal cross-channel matrix coupling (`svd_diag`) destroys 3D nonlinear SDF expressivity and spawns floating high-frequency speckles (`clean_mean_components = 7.3`). Additionally, diagonal-only modulation risks reviewer conflation with FiLM / Spatial Functa (ICML 2023), reducing publishable novelty.
 - **Next Architectural Direction (Try 8):** **Frobenius-Isometric Localized Weight-Atom Canonical Frame (`1,024-D`)** — preserves Try 5's full cross-channel matrices (`r_g=24`, `8×12`) spanned by QR-orthonormal matrix-atom dictionaries ($K_0=256$ global + $8 \times 96$ local), achieving exact Frobenius isometry $\|\Delta W(\alpha)-\Delta W(\beta)\|_F = \|\alpha-\beta\|_2$ and a `2.0×` compression ratio into Stage 3's `512-D` bottleneck.
+
+---
+
+### Try 8 — Gate 1: Frobenius-Isometric `weight_atoms` `1,024-D` (`a7931ff`) — **FAILED BY 1 CHAIR [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 4.09m (`pilot_steps=5000`, 256 chairs, `batch_size=16`).
+- **Config Diff:** `core_mode=weight_atoms`, `r_global=24`, `num_anchors=8`, `r_local=12`, `k_global=256`, `k_local=96` (`code_dim=1,024`), $\omega_{\text{glob}}\in[2,6]$, $\omega_{\text{loc}}\in[6,12]$, `phase2.lr=2.0e-2`, `phase2.eik_weight=0.35`.
+- **Gate 1 Metrics:**
+  - `max_wbase_fro = 10.48` (`w_base_fro = [10.48, 8.41, 5.81]`, `w_base_spectral_norms = [4.181, 4.227, 1.602]`) — **PASS**
+  - `max_qr_ortho_err = 8e-7`, **`frob_isometry_rel_err = 0.0`** (machine-exact Lean 4 Theorem 1 verification!) — **PASS**
+  - `locality_leak_ratio = 0.0513`, `reverse_locality_leak_ratio = 0.0704` — **PASS** (both $< 0.08$)
+  - `midpoint_wt_pct = 100.0%`, **`midpoint_1comp_pct = 100.0%` (8/8)**, **`midpoint_eikmae = 0.1855`** (best ever, well below `0.22`) — **PASS**
+  - `unseen16_clean_f1_pct = 74.86%`, `unseen16_ucd2 = 0.000245`, `clean_1comp_pct = 56.2%` (`mc = 2.25`), `clean_eikmae = 0.2123`
+  - `noise05/15/25_1comp = 43.8% / 68.8% / 56.2%` (**FAIL** by 1 chair: `11/16 = 68.8%` vs `>= 70.0%`), `noise15_f1_pct = 70.9%` (`-3.9%` drop only!).
+- **Visual Audit (`gate1_a7931ff.png`):** All 4 rendered linear midpoints are clean, solid, watertight single-component chairs (`Eik=0.182–0.219`); `+15%` noise barely alters `#1`/`#2`/`#3`. Clean `#0` (`47.7%`, `c=2`) and `#2` (`c=3`) show slight under-fitting ripples.
+- **Mathematical Diagnosis:** `q_glob_raw` (`2185 × 256`) was initialized at `* 0.1` (column norm `4.67`), so scale-invariant QR received effective angular LR `1.5e-3 / 4.67 = 3.2e-4`, leaving `Q_glob`/`Q_loc` under-converged at step 5,000 (`ZeroL1 = 0.00855`, still falling).
+- **Action Taken (Try 9):** Unit-column-norm (`1/√rows`) initialization for all QR raw matrices + dedicated `lr_frames = 6.0e-3` (`wd = 0.0`) + `batch_size = 32` + `pilot_steps = 7500` + `phase2.eik_weight = 0.25`.

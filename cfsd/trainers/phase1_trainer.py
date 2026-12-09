@@ -65,11 +65,17 @@ def train_phase1_v4(
     theta_bank = nn.Parameter(torch.zeros(N_TR, model.code_dim, device=device))
 
     wbase_ids = set(id(p) for p in model.w_bases.parameters())
+    frame_params = [model.u_in_raw] + list(model.u_raws.parameters()) + list(model.v_raws.parameters())
+    if hasattr(model, "q_glob_raw"):
+        frame_params.extend([model.q_glob_raw, model.q_loc_raw])
+    frame_ids = set(id(p) for p in frame_params)
     wbase_p = [p for p in model.parameters() if id(p) in wbase_ids]
-    other_p = [p for p in model.parameters() if id(p) not in wbase_ids]
+    other_p = [p for p in model.parameters() if id(p) not in wbase_ids and id(p) not in frame_ids]
+    lr_frames = float(cfg_p1.get("lr_frames", 6.0e-3))
 
     opt = torch.optim.AdamW([
         {"params": wbase_p, "lr": float(cfg_p1["lr_base"]), "weight_decay": float(cfg_p1["wbase_wd"])},
+        {"params": frame_params, "lr": lr_frames, "weight_decay": 0.0},
         {"params": other_p, "lr": float(cfg_p1["lr_base"]), "weight_decay": 1.0e-5},
         {"params": [theta_bank], "lr": float(cfg_p1["lr_codes"]), "weight_decay": 1.0e-3},
     ])
