@@ -43,13 +43,13 @@ def main():
         d = safe_load(idx_d["splits"]["train"]["shards"][si]["shard_pt"])
         for st in range(0, len(d["model_ids"]), BS):
             en = min(len(d["model_ids"]), st + BS)
-            tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean, cfg["phase2"], steps_override=900)
+            tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean, cfg["phase2"])
             tr_codes.append(tb); tr_fish.append(fb)
         tr_archs.extend([caps["train"].get(m, {}).get("archetype", "other") for m in d["model_ids"]])
         print(f"[Gate 2 Pilot] Fitted train shard {si+1}/{args.n_train_shards}", flush=True)
 
     va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
-    va_c, _, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][:16], va_sh["surf"][:16], va_sh["unif"][:16], init_mean, cfg["phase2"], steps_override=900, compute_fisher=False)
+    va_c, _, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][:16], va_sh["surf"][:16], va_sh["unif"][:16], init_mean, cfg["phase2"], compute_fisher=False)
 
     tr_c = torch.cat(tr_codes).float()
     tr_f = torch.cat(tr_fish).float()
