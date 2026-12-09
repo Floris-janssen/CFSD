@@ -58,6 +58,7 @@ def train_phase1_v4(
         omega_local=cfg_p1["omega_local"],
         r_prior=cfg_p1["r_prior"],
         init_anchors_mu=init_mu,
+        core_mode=cfg_p1.get("core_mode", "svd_diag"),
     ).to(device)
     theta_bank = nn.Parameter(torch.zeros(N_TR, model.code_dim, device=device))
 

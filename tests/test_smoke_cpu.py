@@ -10,26 +10,30 @@ from cfsd.render import render_shaded_mesh_pil
 
 
 def test_localized_inr_orthonormality_and_linearity():
-    inr = LocalizedCanonicalINR_V4(hidden_dim=64, num_hidden=2, r_in=8, r_global=8, num_anchors=4, r_local=6)
-    U_in, Us, Vs = inr.get_ortho_bases()
-    assert torch.allclose(U_in.T @ U_in, torch.eye(8), atol=1e-4)
-    for U, V in zip(Us, Vs):
-        assert torch.allclose(U.T @ U, torch.eye(32), atol=1e-4)
-        assert torch.allclose(V.T @ V, torch.eye(32), atol=1e-4)
+    for core_mode, r_g, r_l in [("svd_diag", 16, 12), ("dense", 8, 6)]:
+        inr = LocalizedCanonicalINR_V4(
+            hidden_dim=64, num_hidden=2, r_in=8, r_global=r_g, num_anchors=4, r_local=r_l, core_mode=core_mode
+        )
+        r_tot = r_g + 4 * r_l
+        U_in, Us, Vs = inr.get_ortho_bases()
+        assert torch.allclose(U_in.T @ U_in, torch.eye(8), atol=1e-4)
+        for U, V in zip(Us, Vs):
+            assert torch.allclose(U.T @ U, torch.eye(r_tot), atol=1e-4)
+            assert torch.allclose(V.T @ V, torch.eye(r_tot), atol=1e-4)
 
-    pts = torch.randn(2, 16, 3)
-    codes = torch.randn(2, inr.code_dim, requires_grad=True)
-    out = inr(pts, codes)
-    assert out.shape == (2, 16, 1) and torch.isfinite(out).all()
-    out.sum().backward()
-    assert codes.grad is not None and torch.isfinite(codes.grad).all()
+        pts = torch.randn(2, 16, 3)
+        codes = torch.randn(2, inr.code_dim, requires_grad=True)
+        out = inr(pts, codes)
+        assert out.shape == (2, 16, 1) and torch.isfinite(out).all()
+        out.sum().backward()
+        assert codes.grad is not None and torch.isfinite(codes.grad).all()
 
-    # Export frozen evaluator and verify exact numerical match
-    ck = inr.export_frozen_checkpoint()
-    fast = FastLocalizedINR_V4(ck["model_state_dict"], ck["model_config"])
-    with torch.no_grad():
-        diff = (inr(pts, codes.detach()) - fast(pts, codes.detach())).abs().max().item()
-    assert diff < 1e-5
+        # Export frozen evaluator and verify exact numerical match
+        ck = inr.export_frozen_checkpoint()
+        fast = FastLocalizedINR_V4(ck["model_state_dict"], ck["model_config"])
+        with torch.no_grad():
+            diff = (inr(pts, codes.detach()) - fast(pts, codes.detach())).abs().max().item()
+        assert diff < 1e-5
 
 
 def test_vae_and_dit_and_sampler_shapes():

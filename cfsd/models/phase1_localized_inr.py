@@ -43,6 +43,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
         omega_local=(8.0, 16.0),
         r_prior: float = 0.45,
         init_anchors_mu: torch.Tensor = None,
+        core_mode: str = "svd_diag",
     ):
         super().__init__()
         self.hidden_dim = int(hidden_dim)
@@ -56,17 +57,33 @@ class LocalizedCanonicalINR_V4(nn.Module):
         self.r_prior = float(r_prior)
         self.omega_global = [float(x) for x in omega_global]
         self.omega_local = [float(x) for x in omega_local]
+        assert core_mode in ("svd_diag", "dense"), f"Unsupported core_mode: {core_mode}"
+        self.core_mode = str(core_mode)
 
-        self.part_shapes = [
-            (self.r_in, 3),                                          # R_in
-            (self.r_in,),                                            # c_in
-            (self.num_hidden, self.r_global, self.r_global),         # R_global
-            (self.num_hidden, self.r_global),                        # c_global
-            (self.num_hidden, self.num_anchors, self.r_local, self.r_local),  # R_local
-            (self.num_hidden, self.num_anchors, self.r_local),       # c_local
-            (1, self.hidden_dim),                                    # dw_out
-            (1,),                                                    # db_out
-        ]
+        if self.core_mode == "svd_diag":
+            self.part_names = ["R_in", "c_in", "s_global", "c_global", "s_local", "c_local", "dw_out", "db_out"]
+            self.part_shapes = [
+                (self.r_in, 3),                                    # R_in
+                (self.r_in,),                                      # c_in
+                (self.num_hidden, self.r_global),                  # s_global (singular values)
+                (self.num_hidden, self.r_global),                  # c_global
+                (self.num_hidden, self.num_anchors, self.r_local), # s_local (anchor singular values)
+                (self.num_hidden, self.num_anchors, self.r_local), # c_local
+                (1, self.hidden_dim),                              # dw_out
+                (1,),                                              # db_out
+            ]
+        else:
+            self.part_names = ["R_in", "c_in", "R_global", "c_global", "R_local", "c_local", "dw_out", "db_out"]
+            self.part_shapes = [
+                (self.r_in, 3),                                          # R_in
+                (self.r_in,),                                            # c_in
+                (self.num_hidden, self.r_global, self.r_global),         # R_global
+                (self.num_hidden, self.r_global),                        # c_global
+                (self.num_hidden, self.num_anchors, self.r_local, self.r_local),  # R_local
+                (self.num_hidden, self.num_anchors, self.r_local),       # c_local
+                (1, self.hidden_dim),                                    # dw_out
+                (1,),                                                    # db_out
+            ]
         self.part_sizes = [int(math.prod(s)) for s in self.part_shapes]
         self.code_dim = int(sum(self.part_sizes))
 
@@ -140,8 +157,12 @@ class LocalizedCanonicalINR_V4(nn.Module):
             hv_g = hv[:, :, : self.r_global]
             hv_loc = hv[:, :, self.r_global :].view(B, N, M, self.r_local)
 
-            hr_g = torch.bmm(hv_g, R_g[:, l].transpose(1, 2)) + c_g[:, l].unsqueeze(1)
-            hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
+            if self.core_mode == "svd_diag":
+                hr_g = hv_g * R_g[:, l].unsqueeze(1) + c_g[:, l].unsqueeze(1)
+                hr_loc = hv_loc * R_loc[:, l].unsqueeze(1) + c_loc[:, l].unsqueeze(1)
+            else:
+                hr_g = torch.bmm(hv_g, R_g[:, l].transpose(1, 2)) + c_g[:, l].unsqueeze(1)
+                hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
             hr_all = torch.cat([hr_g, hr_loc], dim=-1)
@@ -185,6 +206,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
                 "omega_global": self.omega_global,
                 "omega_local": self.omega_local,
                 "r_prior": self.r_prior,
+                "core_mode": self.core_mode,
                 "code_dim": self.code_dim,
             },
         }
@@ -204,17 +226,32 @@ class FastLocalizedINR_V4(nn.Module):
         self.num_anchors = int(cfg["num_anchors"])
         self.r_local = int(cfg["r_local"])
         self.r_prior = float(cfg.get("r_prior", 0.45))
+        self.core_mode = str(cfg.get("core_mode", "dense"))
 
-        self.part_shapes = [
-            (self.r_in, 3),
-            (self.r_in,),
-            (self.num_hidden, self.r_global, self.r_global),
-            (self.num_hidden, self.r_global),
-            (self.num_hidden, self.num_anchors, self.r_local, self.r_local),
-            (self.num_hidden, self.num_anchors, self.r_local),
-            (1, self.D),
-            (1,),
-        ]
+        if self.core_mode == "svd_diag":
+            self.part_names = ["R_in", "c_in", "s_global", "c_global", "s_local", "c_local", "dw_out", "db_out"]
+            self.part_shapes = [
+                (self.r_in, 3),
+                (self.r_in,),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (1, self.D),
+                (1,),
+            ]
+        else:
+            self.part_names = ["R_in", "c_in", "R_global", "c_global", "R_local", "c_local", "dw_out", "db_out"]
+            self.part_shapes = [
+                (self.r_in, 3),
+                (self.r_in,),
+                (self.num_hidden, self.r_global, self.r_global),
+                (self.num_hidden, self.r_global),
+                (self.num_hidden, self.num_anchors, self.r_local, self.r_local),
+                (self.num_hidden, self.num_anchors, self.r_local),
+                (1, self.D),
+                (1,),
+            ]
         self.part_sizes = [int(math.prod(s)) for s in self.part_shapes]
         self.code_dim = int(sum(self.part_sizes))
         for k, v in state_d.items():
@@ -255,8 +292,12 @@ class FastLocalizedINR_V4(nn.Module):
             hv_g = hv[:, :, : self.r_global]
             hv_loc = hv[:, :, self.r_global :].view(B, N, M, self.r_local)
 
-            hr_g = torch.bmm(hv_g, R_g[:, l].transpose(1, 2)) + c_g[:, l].unsqueeze(1)
-            hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
+            if self.core_mode == "svd_diag":
+                hr_g = hv_g * R_g[:, l].unsqueeze(1) + c_g[:, l].unsqueeze(1)
+                hr_loc = hv_loc * R_loc[:, l].unsqueeze(1) + c_loc[:, l].unsqueeze(1)
+            else:
+                hr_g = torch.bmm(hv_g, R_g[:, l].transpose(1, 2)) + c_g[:, l].unsqueeze(1)
+                hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
             h = F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}")))

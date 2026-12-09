@@ -5,14 +5,15 @@ dataset:
   unit_scale: 2.0
 
 phase1:
+  core_mode: "svd_diag"
   hidden_dim: 256
   num_hidden: 3
-  r_in: 24
-  r_global: 16
+  r_in: 32
+  r_global: 64
   num_anchors: 8
-  r_local: 8
-  omega_global: [1.5, 4.5]
-  omega_local: [4.5, 9.5]
+  r_local: 24
+  omega_global: [1.5, 5.0]
+  omega_local: [5.0, 11.0]
   r_prior: 0.45
   train_subset: 512
   steps: 8000
@@ -27,11 +28,11 @@ phase1:
 phase2:
   steps: 1200
   batch_chairs: 43
-  lr: 2.5e-2
+  lr: 2.0e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.25
-  reg_weight: 2.0e-2
+  eik_weight: 0.30
+  reg_weight: 5.0e-3
   fisher_probes: 8
   fisher_pts: 512
 
