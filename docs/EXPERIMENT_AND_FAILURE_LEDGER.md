@@ -133,3 +133,24 @@
   - `p2_unseen16_f1_pct = 78.38%` (`1-Comp = 81.2%`, `Eik = 0.1878`, **FAIL** $< 85\%$).
 - **Visual Audit (`gate2_8ce4cdd.png`):** Zero-training linear SVD-512D dramatically outperformed v3's trained Stage 3 VAE on all 8 chairs (`#1` `85.9%`, `#4` `84.7%`, `#5` `96.4%`, `#0`/`#2` tubular frames intact, `#7` all 4 legs crisp). Mild horizontal backrest striping remained on `#3`, and complex chairs `#0, #3, #6` showed under-capacity from training `1,024` atoms on only `256` pilot chairs.
 - **Action Taken (Try 11):** Train Phase 1 on **`1,024` stratified chairs** (64 shards × 16, `9,000` steps) so all `1,024` weight atoms are fully populated; rebalance `k_global=320, k_local=88` with global-first L2 prior (`3.5×` on `a_local`), add `wd=1e-2` on `w_in` with $\omega_{\text{loc}}\in[4.5, 9.5]$, evaluate Gate 1/2 at standard `res=128` with `phase2: lr=1.8e-2, eik=0.25, reg=6e-3`.
+
+---
+
+### Try 11 — Gate 1 (**PASSED**) & Gate 2 (**3/4 CONTRACTS PASSED: 88.81% ValVar, 74.46% SVD-512D F@1%, +0.108 Gap**) (`04e2955`)
+- **Hardware:** NVIDIA L4 (`sm_89`), 7.53m Gate 1 (1,024 chairs, 9,000 steps) + ~21m Gate 2 (10 shards = 850 chairs).
+- **Config Diff:** `k_global=320, k_local=88` (`1,024-D`), `train_subset=1024`, $\omega_{\text{glob}}\in[2,5]$, $\omega_{\text{loc}}\in[4.5,9.5]$, `w_in` `wd=1e-2`, global-first L2 prior (`1e-4` vs `3.5e-4`), `res=128`, `phase2: lr=1.8e-2, eik=0.25, reg=6e-3`.
+- **Gate 1 Metrics (ALL PASSED):**
+  - `max_wbase_fro = 12.32` (`w_base_spectral_norms = [5.846, 4.185, 1.98]`), `max_qr_ortho_err = 9e-7`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - `unseen16_clean_f1_pct = 78.53%`, `clean_1comp = 75.0%` (`mc = 1.375`), `clean_eikmae = 0.2027`
+  - `noise05/15/25_1comp = 81.2% / 75.0% / 56.2%`, `noise15_f1 = 74.73%`, `noise15_mc = 1.438` — **PASS**
+  - `locality_leak_ratio = 0.1003`, `reverse_locality_leak_ratio = 0.1255`, `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2163` — **PASS**
+- **Gate 2 Metrics (3/4 PASSED, single miss: `P2 F@1%`):**
+  - **`svd_unseen_val_var_pct = 88.81%`** (`k=64: 53.6%`, `256: 76.7%`, `512: 88.8%`) — **PASS** ($\ge 72\%$)
+  - **`svd_unseen16_f1_pct = 74.46%`** (`1-Comp = 75.0%`, `Eik = 0.1701`, zero VAE!) — **PASS** ($\ge 70\%$)
+  - **`semantic_cluster_gap = +0.1080`** (`dining_gap=+0.0723`, `swivel_gap=+0.1437`, `archetype_1nn_acc = 92.98%`) — **PASS** ($\ge +0.10$)
+  - `p2_unseen16_f1_pct = 78.64%` (**FAIL** $< 85\%$).
+- **Controlled v3 vs. v4 Benchmark on Identical Val Slice (`task-387`):**
+  - `v3 P2 (7,441-D, 1,600st)`: `Val[:16] = 82.87%`, `Val[:64] = 84.95%`.
+  - `v4 04e2955 (1,024-D, 2,000st, eik=0.12)`: `Val[:16] = 80.68%` (beats v3 on `#3` `65.9% vs 60.3%` and `#5` `96.7% vs 95.6%`; trails mainly on curved tubes `#0` `56.6% vs 75.1%` and `#6` `75.4% vs 80.9%`).
+- **Visual Audit (`gate2_04e2955.png`):** Horizontal backrest striping eliminated; `#5` hit `96.2%` vs `96.3%` (`-0.1%` SVD loss!), `#7` jumped to `76.1%`, `#0/#2/#4/#5/#6` all `c=1` under zero-VAE SVD-512D.
+- **Action Taken (Try 12):** Spend part of our `+16.8%` SVD variance headroom to boost Phase 2 curved-tube expressivity above `85%`: upgrade to **`r_global=28, r_local=14`** (`7,849` raw dense entries) projected into **`1,280-D` Frobenius-isometric `weight_atoms`** (`k_global=384, k_local=112`), $\omega_{\text{loc}}\in[5.5,12.5]$, `wbase_wd=0.08`, and `phase2: N_G=1536, N_S=1536, steps=1500, lr=2.2e-2, eik=0.20, reg=3e-3`.

@@ -9,13 +9,13 @@ phase1:
   hidden_dim: 256
   num_hidden: 3
   r_in: 32
-  r_global: 24
+  r_global: 28
   num_anchors: 8
-  r_local: 12
-  k_global: 320
-  k_local: 88
-  omega_global: [2.0, 5.0]
-  omega_local: [4.5, 9.5]
+  r_local: 14
+  k_global: 384
+  k_local: 112
+  omega_global: [2.0, 5.5]
+  omega_local: [5.5, 12.5]
   r_prior: 0.45
   train_subset: 1024
   steps: 9000
@@ -23,19 +23,19 @@ phase1:
   lr_base: 1.5e-3
   lr_frames: 4.5e-3
   lr_codes: 1.0e-2
-  wbase_wd: 0.07
+  wbase_wd: 0.08
   eik_weight: 0.45
   asym_weight: 4.0
   code_noise_std: 0.0
 
 phase2:
-  steps: 1200
+  steps: 1500
   batch_chairs: 43
-  lr: 1.8e-2
+  lr: 2.2e-2
   asym_weight: 4.0
   flip_weight: 2.5
-  eik_weight: 0.25
-  reg_weight: 6.0e-3
+  eik_weight: 0.20
+  reg_weight: 3.0e-3
   fisher_probes: 8
   fisher_pts: 512
 
