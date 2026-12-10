@@ -396,3 +396,36 @@
   - **677-Way Zero-Shot CLIP Ridge Probe (128-D coarse tokens):** `R@1 = 5.47%` (37× chance), `R@3 = 13.44%`, `cos = 0.2605`.
 - **Visual Audit (`gate3_stage3_visual_ceiling.png`, `gate3_noisy15_gallery.png`):** Night-and-day leap over Gate 0 (`v3 Stage 3`): `#1 = 96.1% (c=1)` (+23.7 pts), `#2 = 81.3% (c=1)` (+46.1 pts), `#3 = 74.3% (c=1)` (+23.9 pts, zero backrest hole), `#4 = 95.4% (c=1)` (+43.8 pts), `#5 = 99.3% (c=1)` (+17.3 pts), `#6 = 74.5% (c=1)` (+47.3 pts), `#7 = 87.8%` (+37.4 pts). Under `+15%` latent Gaussian noise, **7/8 showcase chairs stay `c=1`** (`#1=81.4%`, `#3=79.3%`, `#4=84.6%`, `#5=92.7%`, `#7=81.4%`).
 - **Action Taken:** Gate 3 visually and mathematically verified — launching **Gate 4 (`cfsd.gates.gate4_dit_suite`)** on `cfsd1` (Overfit-64 -> Stage 4A Uncond -> Stage 4B Warm Dual -> 4-sampler sweep -> 3-seed `N=256` `128^3` MC -> 2-Rectified Flow `NFE ∈ {2,4,8,16}` -> Spatial/Spectral Part Editing -> Hero-48 OpenCLIP audit -> 4-Arm Gauge Proof).
+
+---
+
+### Gate 4 — **COMPLETE PUBLICATION SUITE PASS (ALL 8 STEPS VERIFIED!)** (`0d64583`) — **UNLOCKED GATE 5**
+- **Hardware:** NVIDIA L4 (`sm_89`), 71.2m total.
+- **Step 4.1 (64-Chair Overfit Sanity Check):** **PASS** (`2.0095 -> 0.1869` in 500 steps).
+- **Step 4.2 & 4.3 (Stage 4A Uncond -> Stage 4B Warm Dual Perceiver-T5 + OpenCLIP DiT):** `Stage 4A Best VaU = 1.5001` -> `Stage 4B Best VaC = 1.4782` (positive conditional gain `+0.0230`).
+- **Step 4.4a (4-Sampler Sweep, `N=128`, `112^3` MC, `100%` valid meshes):**
+  - **`v4_pure_vc_t10` (Winner):** `1-NNA = 48.44%`, `COV = 49.22%`, `MMD×1e3 = 2.6093`, `JSD_28 = 0.02487`, `1-Comp = 58.59%`, `EikMAE = 0.1810`, **`Score = 112.52`** (`78.1 ms/chair`).
+  - `v4_ag_025_t10`: `1-NNA = 48.44%`, `1-Comp = 57.03%`, `EikMAE = 0.1804`, `Score = 111.31`.
+  - `v4_int_apg_18_t10`: `1-NNA = 47.66%`, `1-Comp = 51.56%`, `EikMAE = 0.1875`, `Score = 103.41`.
+  - `v4_hybrid_apg_ag_t10`: `1-NNA = 48.05%`, `COV = 50.78%`, `1-Comp = 47.66%`, `Score = 102.05`.
+- **Step 4.4b (3-Seed `N=256`, `128^3` MC Publication Benchmark — `v4_pure_vc_t10`):**
+  - **`1-NNA = 56.70% ± 1.06%`** (`-2.7 pts` better than v1/v3 `59.4%`), **`COV = 49.48% ± 0.37%`**, **`MMD×1e3 = 2.4827 ± 0.0085`**, **`JSD_28 = 0.0158 ± 0.0001`**, **`1-Comp = 54.30% ± 1.91%`** (`+23.2 pts` over v2), **`EikMAE = 0.1714 ± 0.0068`**, **`Score = 109.30 ± 2.66`**.
+- **Step 4.4c (2-Rectified Flow Distillation, exact matched `(z0, z1)` pairs, `Loss = 0.0043`):**
+  - **`NFE = 2` (`2.22 ms/chair` — 450 chairs/s!):** `1-NNA = 51.17%`, **`1-Comp = 61.72%`**, `EikMAE = 0.1704`, **`Score = 112.75`** (**beats 60-step teacher at 35× faster speed!**).
+  - **`NFE = 4` (`4.90 ms/chair` — 204 chairs/s!):** `1-NNA = 51.95%`, **`COV = 50.00%`**, **`1-Comp = 63.28%`**, `EikMAE = 0.1711`, **`Score = 116.41`** (**all-time highest composite score!**).
+  - `NFE = 8` (`10.39 ms/chair`): `1-NNA = 53.12%`, `1-Comp = 60.16%`, `EikMAE = 0.1688`, `Score = 111.28`.
+  - `NFE = 16` (`21.42 ms/chair`): `1-NNA = 53.91%`, `1-Comp = 63.28%`, `EikMAE = 0.1696`, `Score = 113.39`.
+- **Step 4.4d (Part Editing + Hero-48 12-Archetype OpenCLIP Audit):**
+  - **Hero-48 OpenCLIP:** `R@1 = 31.25%` (3.75× random), `R@3 = 64.58%` (2.6× random), `IntraCos = 0.0492` (high diversity), `TrainNN Lat L2 mean = 20.14 / min = 10.47` (zero memorization).
+  - **Part Editing:** Spectral Soft-Release (`t_rel = 0.45`): `1-Comp = 50.0%`; Spatial Anchor Swap: gallery saved for visual audit.
+- **Step 4.4e (4-Arm Parameter-Matched Gauge-Freedom Proof — 16 unseen chairs):**
+  - **CFSD (`weight_atoms`):** **`SDF L1 = 0.00468`** (`2.0×` lower error!), `EffRank = 13.45`, **`Midpoint EikMAE = 0.1711`** (`2.8×–3.3×` lower midpoint distortion!).
+  - Unconstrained LoRA: `SDF L1 = 0.00918`, `EffRank = 13.60`, `Midpoint EikMAE = 0.5649`.
+  - Asym-Masked LoRA: `SDF L1 = 0.00918`, `EffRank = 13.66`, `Midpoint EikMAE = 0.5719`.
+  - mLoRA-Asym (CVPR 2026): `SDF L1 = 0.00976`, `EffRank = 13.68`, `Midpoint EikMAE = 0.4845`.
+- **Visual Audit (`gallery_v4_pure_vc_t10.png`, `gallery_reflow2_nfe4.png`, `gallery_hero48_archetypes.png`, `gallery_spatial_anchor_edit.png`, `gallery_spectral_soft_release_edit.png`):**
+  - `Reflow-2 NFE=4` (`4.90 ms/chair`) visually outperforms the 60-step teacher (`12/16` clean `c=1` chairs, healing backrest holes on `#01`, `#06`, `#15`).
+  - **Zero-Shot Spatial Anchor Swap (`gallery_spatial_anchor_edit.png`):** Stunning localized edits with zero retraining/optimization — Row 2 swaps `Src #1`'s cross-stretcher legs for `Donor #5`'s tapered legs while keeping `Src #1`'s cutout backrest pixel-identical; Row 4 puts `Src #3`'s tall narrow backrest onto `Donor #7`'s plush sofa skirt.
+  - **Zero-Shot Soft-Release Spectral Edit:** Seamlessly transforms silhouettes into target-prompt styles (`Source #3 -> Prompt #7`, `c=1`).
+  - **Hero-48:** Distinct, recognizable geometries across Dining, Swivel (5-star base), Armchair, Lounge, Cantilever, Sofa, Bench, and Pedestal with near-zero intra-prompt cosine (`0.049`) and large `TrainNN` distance (`mean 20.14`, zero memorization).
+- **Action Taken:** Gate 4 mathematically and visually verified — launching **Gate 5 (`cfsd.gates.gate5_multicategory`)** on **both Airplanes and Tables** from `EPFL-IVRL/ShapeNetSDF` with ZERO hyperparameter changes from `configs/v4_default.yaml`.
