@@ -273,3 +273,10 @@
   - Exact component face-count breakdown revealed that `CH00` (`[84650, 8, 8, 8, 8]`), `CH03` (`[63602, 8, 8, 8, 8, 8]`), and `CH09` (`[69514, 8, 8, 8]`) were **single-voxel 8-triangle octahedra** caused by `sign_weight=6.0` being too aggressive relative to `asym=1.8, flip=1.2`.
   - Controlled Phase 2 A/B on the exact same frozen `9e27a46` checkpoint (`BAL_A28_F16_S3`: `asym=2.8, flip=1.6, sign_w=3.0, eik=0.28, reg=1e-2`) immediately jumped `Clean 1C: 56.2% -> 75.0%` and `Noise15_1C: 50.0% -> 68.8%` (`11/16`, 1 chair shy of `75%`) while keeping `Val16 = 81.21%`, `Val32 = 81.79%`.
 - **Action Taken (Try 21):** Calibrate Phase 2 margin on `9e27a46` (`asym=3.0, flip=1.8, sign_w=3.0, reg=1.4e-2, eik=0.30`) and check both Gate 1 (`Noise15_1C >= 75%`) and Gate 2 (`ValVar`, `SVD-512D F@1%`, `P2 F@1%`, `Cluster Gap`).
+
+---
+
+### Try 21 — Gate 1 (`--reuse_p1` on `9e27a46`): `P2` Margin `asym=3.0/flip=1.8/sign=2.0/reg=1.2e-2` (`bb1cfa8`) — **FAILED BY 1 CHAIR ON `Noise15_1C = 68.8%` [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 1.62m (`--reuse_p1` on `9e27a46` `D=320, 1,280-D` `weight_atoms`).
+- **Gate 1 Metrics:** `max_wbase_fro = 11.30` (PASS), `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 1e-7`, `unseen16_clean_f1_pct = 81.58%` (`uCD2 = 0.000141`), `clean_1comp = 75.0%` (`mc = 1.625`), `clean_eikmae = 0.1964`, `locality_leak_ratio = 0.0643` (PASS), `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2007` (PASS), `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair).
+- **Action Taken (Try 22):** Move to `P2_A34_F20_S1_R14` (`asym=3.4, flip=2.0, sign_weight=1.0, eik=0.32, reg=1.4e-2`), which achieved `clean16_1c = 87.5%`, `noise15_1c = 75.0%`, `mid_eik = 0.1979` in `task-686`, and chain Gate 1 -> Gate 2 (64 unseen val chairs).
