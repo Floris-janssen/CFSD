@@ -140,7 +140,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
         # Learned 3D spatial anchor envelopes (shared across dataset; frozen after Phase 1)
         mu0 = init_anchors_mu.float().clone() if init_anchors_mu is not None else _default_octant_anchors(self.num_anchors)
         self.anchors_mu = nn.Parameter(mu0)
-        self.anchors_log_sigma = nn.Parameter(torch.full((self.num_anchors, 3), math.log(0.32)))
+        self.anchors_log_sigma = nn.Parameter(torch.full((self.num_anchors, 3), math.log(0.42)))
 
         # Low-Lipschitz tapering hidden bases + mutually orthogonal (U_l, V_l) raw frames
         self.w_bases, self.b_bases, self.u_raws, self.v_raws = (
@@ -199,7 +199,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
     def compute_anchor_weights(self, pts: torch.Tensor) -> torch.Tensor:
         """Bounded unnormalized Gaussian spatial routing weights g(x) in (0, 1] (decays to 0 off-surface)."""
         mu = self.anchors_mu.clamp(-0.90, 0.90).view(1, 1, self.num_anchors, 3)
-        sigma = self.anchors_log_sigma.exp().clamp(0.16, 0.36).view(1, 1, self.num_anchors, 3)
+        sigma = self.anchors_log_sigma.exp().clamp(0.22, 0.46).view(1, 1, self.num_anchors, 3)
         diff = (pts.float().unsqueeze(2) - mu) / sigma
         return torch.exp(-0.5 * (diff ** 2).sum(dim=-1))
 
@@ -251,7 +251,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             "omega_vec": self.omega_vec.detach().cpu(),
             "U_in_T": U_in.T.contiguous().detach().cpu(),
             "anchors_mu": self.anchors_mu.detach().clamp(-0.90, 0.90).cpu(),
-            "anchors_sigma": self.anchors_log_sigma.detach().exp().clamp(0.16, 0.36).cpu(),
+            "anchors_sigma": self.anchors_log_sigma.detach().exp().clamp(0.22, 0.46).cpu(),
             "w_out_base": self.w_out_base.detach().cpu(),
             "b_out_base": self.b_out_base.detach().cpu(),
         }

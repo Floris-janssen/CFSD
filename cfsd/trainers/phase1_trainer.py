@@ -134,6 +134,19 @@ def train_phase1_v4(
         w_asym = torch.where((ss < 0.0) & (ds_ > 0.0), float(cfg_p1["asym_weight"]), 1.0)
         l_surf = (ds_.abs() * w_asym).mean()
         l_unif = F.l1_loss(pred_u, su)
+        sign_w = float(cfg_p1.get("sign_weight", 4.0))
+        if sign_w > 0.0:
+            l_sign_s = (
+                torch.where(ss < -0.001, F.relu(pred_s + 0.003), torch.zeros_like(pred_s))
+                + torch.where(ss > 0.001, F.relu(-pred_s + 0.003), torch.zeros_like(pred_s))
+            ).mean()
+            l_sign_u = (
+                torch.where(su > 0.004, F.relu(-pred_u + 0.006), torch.zeros_like(pred_u))
+                + torch.where(su < -0.004, F.relu(pred_u + 0.006), torch.zeros_like(pred_u))
+            ).mean()
+            l_sign = sign_w * (l_sign_s + l_sign_u)
+        else:
+            l_sign = torch.tensor(0.0, device=device)
 
         if step % 2 == 0:
             pe = torch.cat([ps[:, :96, :], pu[:, :64, :]], dim=1).detach().requires_grad_(True)
@@ -148,7 +161,7 @@ def train_phase1_v4(
             l_code = 2.0e-4 * th_raw[:, :kg].pow(2).mean() + 6.0e-4 * th_raw[:, kg:].pow(2).mean()
         else:
             l_code = 2.0e-4 * th_raw.pow(2).mean()
-        loss = 3.5 * l_zero + 2.5 * l_surf + 1.0 * l_unif + float(cfg_p1["eik_weight"]) * l_eik + l_code
+        loss = 3.5 * l_zero + 2.5 * l_surf + 1.0 * l_unif + l_sign + float(cfg_p1["eik_weight"]) * l_eik + l_code
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         torch.nn.utils.clip_grad_norm_([theta_bank], 2.0)

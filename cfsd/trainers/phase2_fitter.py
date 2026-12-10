@@ -4,6 +4,7 @@ import os
 import time
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from cfsd.io_utils import cleanup_gpu, get_device_and_amp, get_git_commit, make_grad_scaler, safe_load, safe_torch_save
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 
@@ -67,6 +68,19 @@ def fit_batch_cores_and_fp32_fisher(
         w_f = torch.where((ss < -0.002) & (pred_s > -0.004), float(cfg_p2["flip_weight"]), 1.0)
         l_s = (ds_.abs() * w_a * w_f).mean(dim=(1, 2))
         l_u = (pred_u - su).abs().mean(dim=(1, 2))
+        sign_w = float(cfg_p2.get("sign_weight", 6.0))
+        if sign_w > 0.0:
+            l_sign_s = (
+                torch.where(ss < -0.001, F.relu(pred_s + 0.003), torch.zeros_like(pred_s))
+                + torch.where(ss > 0.001, F.relu(-pred_s + 0.003), torch.zeros_like(pred_s))
+            ).mean(dim=(1, 2))
+            l_sign_u = (
+                torch.where(su > 0.004, F.relu(-pred_u + 0.006), torch.zeros_like(pred_u))
+                + torch.where(su < -0.004, F.relu(pred_u + 0.006), torch.zeros_like(pred_u))
+            ).mean(dim=(1, 2))
+            l_sign = sign_w * (l_sign_s + l_sign_u)
+        else:
+            l_sign = torch.zeros(B, device=device)
 
         if do_eik:
             g_fd = torch.matmul(sdf_all[:, N_G + N_S + N_U :, 0].view(B, N_E, 4), tet_dirs) / (4.0 * EIK_EPS)
@@ -75,7 +89,7 @@ def fit_batch_cores_and_fp32_fisher(
             l_e = torch.zeros(B, device=device)
 
         l_reg = float(cfg_p2["reg_weight"]) * (theta - init_mean_dev).pow(2).mean(dim=1)
-        loss = (4.0 * l_z + 2.5 * l_s + 1.0 * l_u + float(cfg_p2["eik_weight"]) * l_e + l_reg).sum()
+        loss = (4.0 * l_z + 2.5 * l_s + 1.0 * l_u + l_sign + float(cfg_p2["eik_weight"]) * l_e + l_reg).sum()
 
         old_sc = scaler.get_scale() if (use_scaler and use_amp) else 1.0
         scaler.scale(loss).backward()

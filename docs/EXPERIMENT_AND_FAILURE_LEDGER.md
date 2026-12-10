@@ -240,3 +240,19 @@
   - `noise05/15/25_1comp = 56.2% / 43.8% / 43.8%` (**FAIL** `< 70%`, `noise15_mean_components = 3.812`).
 - **Visual Audit (`gate1_fdb9fb8.png`):** Removing the raw-sine skip cleanly fixed `Clean 1C` (`56.2% -> 75.0%`) and `#1` (`89.5% c=1 -> 86.5% c=1`), **but** visual inspection reveals two clear failure modes: (1) thin frames/backrests (`#0`, `#2`, `#3`) have razor-thin negative SDF interiors from overly weak `asym=1.8, flip=1.3`, so `+15%` noise punches pinholes straight through thin struts (`#2: c=1 -> c=16`!), and (2) 4 layers amplify weight noise by $\prod_{l=0}^3 \sigma_l = 71.0$ (nearly $2\times$ higher than 3 layers, confirming Lean 4 Theorem 5) while $\omega_{\text{loc}} \in [5, 11]$ leaves slight surface dimpling on backrests.
 - **Action Taken (Next Probe + Try 19):** Run a fast 60s Phase 2 calibration probe on `fdb9fb8` (`asym/flip/reg`) to isolate the exact interior-margin effect vs. depth effect, then build **Try 19** on our proven **3-layer non-residual** architecture (`num_hidden=3`, smooth $\omega_{\text{glob}} \in [2.0, 5.0]$, $\omega_{\text{loc}} \in [4.5, 9.5]$) with **calibrated interior margin** (`asym ~ 2.6, flip ~ 1.6`), bounded Gaussian anchors (`[0.16, 0.36]`), and higher representational capacity within the `1,024–1,280-D` `weight_atoms` budget (`D=320` or `r_g=28, 8×14`) to clear **both** Gate 1 (`Noise15_1C >= 75%`) and Gate 2 (`P2 F@1% >= 85%`, `ValVar >= 78%`, `SVD F@1% >= 75%`).
+
+---
+
+### Try 19 — Gate 1: Wider 3-Layer `D=320` `1,280-D` `weight_atoms` (`r_g=32, 8×16`) (`1df9a66`) — **NEW BEST NON-RESIDUAL `F@1% = 81.52%` (`Val32 = 82.19%`), FAILED RAW `Noise15_1C` DUE TO `<50`-FACE MICRO-SPECKS [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 15.72m (`pilot_steps=10000`, 1,024 chairs, `ZeroL1=0.00573, SurfL1=0.00901, Eik=0.1596, RMS=0.400`).
+- **Config Diff:** `hidden_dim=320`, `num_hidden=3` (non-residual), `r_global=32, r_local=16`, `k_global=384, k_local=112` (`1,280-D`), $\omega_{\text{glob}}\in[2,5]$, $\omega_{\text{loc}}\in[4.5,9.5]$, `wbase_wd=0.08`, `phase1.asym=2.5`, `phase2: steps=1600, asym=2.2, flip=1.4, eik=0.22, reg=6e-3`.
+- **Gate 1 Metrics:**
+  - `w_base_fro = [11.86, 7.78, 5.08]` (`spec_norms = [6.489, 4.589, 1.490]`, $\prod \sigma_l = 44.37$) — **PASS**
+  - `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`unseen16_clean_f1_pct = 81.52%`** (`uCD2 = 0.000144`, `Val32 = 82.19%` — new best non-residual `F@1%`!), `clean_1comp = 75.0%`
+  - `locality_leak_ratio = 0.0309` (3.09%!), `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2236` — **PASS**
+  - `noise05/15/25_1comp = 68.8% / 50.0% / 75.0%` (**FAIL** on `Noise15_1C` `< 70%`).
+- **Visual & Multi-Seed Audit (`gate1_1df9a66.png`, `task-631`):**
+  - Visually `#0` (`c=20`), `#1` (`90.3% c=1`), `#2` (`83.5% c=1`), and `#3` (`69.1% c=5`) are clean, solid chairs! Multi-seed audit revealed `big50_1c` (ignoring `<50`-face dust specks) is **`81.2%`** (seed 42) and **`87.5%`** (seed 45), proving the raw component count inflation (`c=20` on `#0`) comes from **microscopic `<50`-face surface dust specks / interior micro-bubbles** where free-space & near-surface SDFs cross zero by `~1e-3`.
+- **Mathematical Diagnosis:** `phase2_fitter.py` only penalized one-sided interior `asym_weight * flip_weight`, with **zero** symmetric sign-consistency hinge on exterior near-surface points (`ss > +0.001`) or uniform free-space points (`su > +0.003`), allowing microscopic zero-crossings (`±0.001`) to spawn tiny disconnected `<50`-face specks under `+15%` code noise.
+- **Action Taken (Probe -> Try 20):** Test a category-agnostic **symmetric SDF sign-margin hinge** (`l_sign_s` + `l_sign_u`, zero outward bloat!) on `1df9a66` right now; if it eliminates micro-specks while keeping `Val16/Val32 F@1% >= 82%` and `Noise15_1C >= 75%`, integrate into `phase1_trainer.py` + `phase2_fitter.py` and run full Gate 1 + Gate 2!
