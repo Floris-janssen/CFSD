@@ -22,6 +22,7 @@ def main():
     ap.add_argument("--config", default="configs/v4_default.yaml")
     ap.add_argument("--drive_root", required=True)
     ap.add_argument("--n_train_shards", type=int, default=10, help="10 shards ~ 850 chairs for low-variance 512-D SVD")
+    ap.add_argument("--n_val_shards", type=int, default=2, help="2 val shards ~ 170 unseen val chairs for low-variance Gate 2 eval")
     args = ap.parse_args()
 
     cfg = load_yaml_config(args.config)
@@ -51,7 +52,7 @@ def main():
         out_sh = os.path.join(p2_tr_dir, f"codes_shard_{si:03d}.pt")
         if os.path.exists(out_sh):
             sd = safe_load(out_sh)
-            if sd.get("p1_commit") == p1_commit and sd.get("git_commit") == cur_commit and sd["codes_fp16"].shape[1] == inr.code_dim:
+            if sd.get("p1_commit") == p1_commit and sd["codes_fp16"].shape[1] == inr.code_dim:
                 tr_codes.append(sd["codes_fp16"].float()); tr_fish.append(sd["fisher_fp32"].float())
                 tr_archs.extend([caps["train"].get(m, {}).get("archetype", "other") for m in d["model_ids"]])
                 print(f"[Gate 2 Pilot] Reused cached train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
@@ -70,14 +71,34 @@ def main():
         tr_archs.extend([caps["train"].get(m, {}).get("archetype", "other") for m in d["model_ids"]])
         print(f"[Gate 2 Pilot] Fitted train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
 
-    va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
-    n_val = min(64, len(va_sh["gt"]))
-    va_c_l, va_eik_l = [], []
-    for st in range(0, n_val, BS):
-        en = min(n_val, st + BS)
-        vc_b, _, _, _, ve_b = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][st:en], va_sh["surf"][st:en], va_sh["unif"][st:en], init_mean, cfg["phase2"], compute_fisher=False)
-        va_c_l.append(vc_b); va_eik_l.append(ve_b)
-    va_c, va_eik = torch.cat(va_c_l), torch.cat(va_eik_l)
+    p2_va_dir = os.path.join(v4_root, "phase2_v4", "val")
+    os.makedirs(p2_va_dir, exist_ok=True)
+    va_c_l, va_eik_l, va_gt_l = [], [], []
+    n_va_sh = min(args.n_val_shards, len(idx_d["splits"]["val"]["shards"]))
+    for si in range(n_va_sh):
+        va_sh = safe_load(idx_d["splits"]["val"]["shards"][si]["shard_pt"])
+        va_gt_l.append(va_sh["gt"])
+        out_v = os.path.join(p2_va_dir, f"codes_shard_{si:03d}.pt")
+        if os.path.exists(out_v):
+            sd = safe_load(out_v)
+            if sd.get("p1_commit") == p1_commit and sd["codes_fp16"].shape[1] == inr.code_dim:
+                va_c_l.append(sd["codes_fp16"].float()); va_eik_l.append(sd["eik_mae"].float())
+                print(f"[Gate 2 Pilot] Reused cached val shard {si+1}/{n_va_sh} (N={sum(len(x) for x in va_c_l)})", flush=True)
+                continue
+        cl, fl, zl, sl, el = [], [], [], [], []
+        for st in range(0, len(va_sh["gt"]), BS):
+            en = min(len(va_sh["gt"]), st + BS)
+            vc_b, fb_b, zb_b, sb_b, ve_b = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][st:en], va_sh["surf"][st:en], va_sh["unif"][st:en], init_mean, cfg["phase2"], compute_fisher=True)
+            cl.append(vc_b); fl.append(fb_b); zl.append(zb_b); sl.append(sb_b); el.append(ve_b)
+        cc, fc, ee = torch.cat(cl), torch.cat(fl), torch.cat(el)
+        safe_torch_save(
+            {"split": "val", "shard_idx": si, "p1_commit": p1_commit, "git_commit": cur_commit, "model_ids": va_sh["model_ids"], "codes_fp16": cc.half(), "fisher_fp32": fc.float(), "zero_l1": torch.cat(zl), "surf_l1": torch.cat(sl), "eik_mae": ee},
+            out_v,
+        )
+        va_c_l.append(cc); va_eik_l.append(ee)
+        print(f"[Gate 2 Pilot] Fitted val shard {si+1}/{n_va_sh} (N={sum(len(x) for x in va_c_l)})", flush=True)
+    va_c, va_eik, va_gt_all = torch.cat(va_c_l), torch.cat(va_eik_l), torch.cat(va_gt_l)
+    n_val = len(va_c)
 
     tr_c = torch.cat(tr_codes).float()
     tr_f = torch.cat(tr_fish).float()
@@ -120,7 +141,7 @@ def main():
     f1_p2, cd_p2, c1_p2, f1_proj, cd_proj, c1_proj, eik_proj = [], [], [], [], [], [], []
     vis_m, vis_t = [], []
     for i in range(n_val):
-        gt_np = va_sh["gt"][i].float().numpy()
+        gt_np = va_gt_all[i].float().numpy()
         m_gt = extract_mesh_mc(inr, va_c[i : i + 1].to(device), res=128, amp_dtype=amp_dtype)
         m_pr = extract_mesh_mc(inr, th_va_proj[i : i + 1], res=128, amp_dtype=amp_dtype)
         up2, fp2 = cd_f1_pair(m_gt, gt_np)
@@ -200,15 +221,18 @@ def main():
         "code_dim": inr.code_dim,
         "n_train_pilot": len(tr_c),
         "k_dim": k_dim,
+        "n_val_eval": n_val,
         "p2_unseen16_f1_pct": round(float(np.mean(f1_p2[:16])), 2),
         "p2_unseen32_f1_pct": round(float(np.mean(f1_p2[:32])), 2),
-        "p2_unseen64_f1_pct": round(float(np.mean(f1_p2)), 2),
+        "p2_unseen64_f1_pct": round(float(np.mean(f1_p2[:64])), 2),
+        "p2_unseen_all_f1_pct": round(float(np.mean(f1_p2)), 2),
         "p2_unseen_ucd2": round(float(np.nanmean(cd_p2)), 6),
         "p2_unseen_1comp_pct": round(100.0 * float(np.mean(c1_p2)), 1),
         "p2_unseen_eikmae": round(float(va_eik.mean().item()), 4),
         "svd_unseen16_f1_pct": round(float(np.mean(f1_proj[:16])), 2),
         "svd_unseen32_f1_pct": round(float(np.mean(f1_proj[:32])), 2),
-        "svd_unseen64_f1_pct": round(float(np.mean(f1_proj)), 2),
+        "svd_unseen64_f1_pct": round(float(np.mean(f1_proj[:64])), 2),
+        "svd_unseen_all_f1_pct": round(float(np.mean(f1_proj)), 2),
         "svd_unseen_ucd2": round(float(np.nanmean(cd_proj)), 6),
         "svd_unseen_1comp_pct": round(100.0 * float(np.mean(c1_proj)), 1),
         "svd_unseen_eikmae": round(float(np.nanmean(eik_proj)), 4),

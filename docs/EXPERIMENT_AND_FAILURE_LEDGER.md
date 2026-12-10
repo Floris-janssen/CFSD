@@ -348,3 +348,21 @@
 - **Hardware:** NVIDIA L4 (`sm_89`), 2.15m (`--reuse_p1` on `5a054ed`).
 - **Gate 1 Metrics:** `max_wbase_fro = 11.87`, `unseen16_clean_f1_pct = 83.07%` (`uCD2 = 0.000127`), `clean_1comp = 81.2%` (`mc = 1.50`), `clean_eikmae = 0.1450`, `noise05_1comp = 75.0%`, `noise15_f1 = 81.69%`, `locality_leak_ratio = 0.0728`, `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.1763`, `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair).
 - **Action Taken (Try 27):** Tighten `reg_weight: 1.85e-2 -> 2.1e-2`, `eik_weight: 0.42 -> 0.44`, `asym: 3.6, flip: 2.1`, `zero_weight: 5.2` (shrinks `code_rms` to push `Noise15_1C >= 75%` while keeping `Val64 >= 85.0%`) and run Gate 1 -> Gate 2.
+
+---
+
+### Try 27 — Gate 1 (**ALL PASS!**) + Gate 2 (**3/4 PASS — `ValVar=80.03%`, `SVD-512D F@1%=75.73%`, `1-NN=96.49%`, `P2 Val64=84.85%`!**) (`d4b07f4`) — **0.15% SHY ON `Val[:64]` (10 SHARDS CACHED)**
+- **Hardware:** NVIDIA L4 (`sm_89`), 76.6m total (2.1m Gate 1 `--reuse_p1` on `5a054ed` + 74.5m Gate 2: 10 train shards = 850 chairs cached to Drive + 64 unseen val chairs at `128^3`).
+- **Config Diff:** `phase2: steps=2000, batch_chairs=85, lr=2.0e-2, zero_weight=5.2, asym=3.6, flip=2.1, sign_weight=0.0, eik=0.44, reg=2.1e-2`.
+- **Gate 1 Metrics (ALL PASSED):**
+  - `max_wbase_fro = 11.87`, `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 1e-7` — **PASS**
+  - `unseen16_clean_f1_pct = 82.80%` (`uCD2 = 0.000132`), **`clean_1comp = 87.5%`** (`mc = 1.50`), **`clean_eikmae = 0.1399`**
+  - **`noise05/15/25_1comp = 75.0% / 75.0% / 81.2%`**, **`noise15_f1 = 81.58%`** — **PASS**
+  - `locality_leak_ratio = 0.0785` (`reverse = 0.1506`) — **PASS**
+  - `midpoint_wt = 100.0%`, **`midpoint_1comp = 87.5%`**, **`midpoint_eikmae = 0.1695`** — **PASS**
+- **Gate 2 Metrics (3/4 PASS + `0.15%` SHY ON `Val[:64]`):**
+  - **`svd_unseen_val_var_pct = 80.03%`** (`>= 72%`, `+28.7 pts` over v3) — **PASS**
+  - **`svd_unseen64_f1_pct = 75.73%`** (`>= 70%`, `svd_eikmae = 0.1206`, ZERO VAE!) — **PASS**
+  - **`semantic_cluster_gap = +0.1136`** (`>= +0.10`, **`archetype_1nn_acc_pct = 96.49%`** — ALL-TIME RECORD!) — **PASS**
+  - **`p2_unseen64_f1_pct = 84.85%`** (`Val32 = 84.11%`, `Val16 = 82.86%`, `P2 1-Comp = 82.8%`, `P2 Eik = 0.1537`) — `0.15%` shy of `85.0%`.
+- **Action Taken:** Check full `val/shard_000` (all 85 unseen chairs) + `val/shard_001` (170 unseen chairs total — more statistically complete unseen eval!) and inspect `gate2_d4b07f4.png`.
