@@ -192,3 +192,15 @@
 - **Mathematical Diagnosis:** Softmax forces $\sum_m g_m(x) = 1$ even in distant off-surface space instead of decaying to $0$, spawning off-surface speckles (`mc = 3.81`) and leaking perturbations (`0.1851`). Unnormalized Gaussian envelopes $\exp(-\frac{1}{2}\|(x-\mu_m)/\sigma_m\|^2)$ with $\sigma \in [0.16, 0.36]$ are strictly superior.
 - **Controlled A/B Discovery on `42671a0` (`task-440`):** `phase2_fitter.py` multiplied `asym_weight=4.0 × flip_weight=2.5 = 10.0×` one-sided interior penalty (same outward-bloat mechanism as Postmortem #18!). Reducing to `asym=1.5, flip=1.2` (`1.8×`) on the exact same frozen checkpoint **instantly jumped `Val[:16] F@1%` by `+4.55 pts`** (`74.42% -> 78.97%`, Chair `#0` `+8.3%`, Chair `#3` `+10.8%`).
 - **Action Taken (Try 15):** Revert to unnormalized Gaussian anchors $\sigma \in [0.16, 0.36]$ + `1,024-D` Frobenius-isometric `weight_atoms` (`r_g=24, 8×12, k_g=320, k_l=88`), eliminate outward bloat (`phase1.asym_weight=1.5`, `phase2: asym=1.5, flip=1.2`), and add zero-parameter normalized residual skips `h = 0.7071 * (h + silu(...))` in hidden layers.
+
+---
+
+### Try 15 — Gate 1: Anti-Bloat (`1.5×/1.2×`) + `0.7071` Residual Skips on `1,024-D` `weight_atoms` (`3356030`) — **EXPRESSIVITY BREAKTHROUGH (`82.45% F@1%`), FAILED `w_base_fro` [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 10.62m (`pilot_steps=10000`, 1,024 chairs).
+- **Gate 1 Metrics:**
+  - **`Phase 1 ZeroL1 = 0.00492`** (`SurfL1 = 0.00666`, `Eik = 0.1391`).
+  - **`unseen16_clean_f1_pct = 82.45%`** (`uCD2 = 0.000136`, matching v3's `7,441-D` `82.87%` with **7.3× fewer parameters**!), **`noise15_f1_pct = 78.32%`**!
+  - `locality_leak_ratio = 0.0365`, `frob_isometry_rel_err = 0.0`, `max_qr_ortho_err = 1e-6`, `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2247`.
+  - `w_base_fro = [14.27, 13.10, 13.02]` (**FAIL** `> 13.0`), `clean_1comp = 62.5%`, `noise15_1comp = 56.2%` (**FAIL** `< 70%`, `mc = 3.312`).
+- **Mathematical Diagnosis:** `0.7071 * (h + F.silu(...))` leaked `0.7071^3 = 35%` of raw layer-0 sinusoids across depth and boosted gradients into `w_bases[1..2]` (`spec_norm[2]` rose `1.49 -> 4.00`), pushing `w_base_fro` past `13.0` and spawning small floating slivers (`mc = 3.31`).
+- **Action Taken (Try 16):** Use damped residual skip `h = 0.25 * h + F.silu(...)` + `wbase_wd = 0.16` (restores tapering `w_base_fro <= 11.5`) + balanced interior guard (`asym=2.0, flip=1.4`, `phase2: eik=0.28, reg=8e-3`).

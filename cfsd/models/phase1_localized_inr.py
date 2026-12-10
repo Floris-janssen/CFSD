@@ -234,7 +234,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
             hr_all = torch.cat([hr_g, hr_loc], dim=-1)
-            h = 0.70710678 * (h + F.silu(base + torch.matmul(hr_all, Us[l].T)))
+            h = 0.25 * h + F.silu(base + torch.matmul(hr_all, Us[l].T))
 
         res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
             self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)
@@ -420,7 +420,7 @@ class FastLocalizedINR_V4(nn.Module):
                 hr_loc = torch.einsum("bnmi,bmji->bnmj", hv_loc, R_loc[:, l]) + c_loc[:, l].unsqueeze(1)
             hr_loc = (hr_loc * g.unsqueeze(-1)).reshape(B, N, M * self.r_local)
 
-            h = 0.70710678 * (h + F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}"))))
+            h = 0.25 * h + F.silu(base + torch.matmul(torch.cat([hr_g, hr_loc], dim=-1), getattr(self, f"U_T_{l}")))
 
         res = torch.bmm(h, (self.w_out_base.unsqueeze(0) + 0.10 * dw_out).transpose(1, 2)) + (
             self.b_out_base.view(1, 1, 1) + 0.10 * db_out.view(-1, 1, 1)

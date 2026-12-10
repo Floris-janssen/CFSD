@@ -51,7 +51,8 @@ def main():
         print(f"[Gate 2 Pilot] Fitted train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
 
     va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
-    va_c, _, _, _, va_eik = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][:16], va_sh["surf"][:16], va_sh["unif"][:16], init_mean, cfg["phase2"], compute_fisher=False)
+    n_val = min(32, len(va_sh["gt"]))
+    va_c, _, _, _, va_eik = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][:n_val], va_sh["surf"][:n_val], va_sh["unif"][:n_val], init_mean, cfg["phase2"], compute_fisher=False)
 
     tr_c = torch.cat(tr_codes).float()
     tr_f = torch.cat(tr_fish).float()
@@ -90,10 +91,10 @@ def main():
     val_var_pct = svd_val_var_by_k[str(k_dim)]
     th_va_proj = (X_va_proj / w_vec.unsqueeze(0)) * cs.to(device) + cm.to(device)
 
-    # 3D F@1%, uCD2, 1-Comp, EikMAE on Phase 2 GT vs Zero-VAE 512-D Projection
+    # 3D F@1%, uCD2, 1-Comp, EikMAE on Phase 2 GT vs Zero-VAE 512-D Projection (32 unseen val chairs)
     f1_p2, cd_p2, c1_p2, f1_proj, cd_proj, c1_proj, eik_proj = [], [], [], [], [], [], []
     vis_m, vis_t = [], []
-    for i in range(16):
+    for i in range(n_val):
         gt_np = va_sh["gt"][i].float().numpy()
         m_gt = extract_mesh_mc(inr, va_c[i : i + 1].to(device), res=128, amp_dtype=amp_dtype)
         m_pr = extract_mesh_mc(inr, th_va_proj[i : i + 1], res=128, amp_dtype=amp_dtype)
@@ -104,7 +105,7 @@ def main():
         nc_gt = len(m_gt.split(only_watertight=False)) if m_gt else 0
         nc_pr = len(m_pr.split(only_watertight=False)) if m_pr else 0
         c1_p2.append(int(nc_gt == 1)); c1_proj.append(int(nc_pr == 1))
-        if m_pr is not None:
+        if m_pr is not None and i < 16:
             ps_pr, _ = trimesh.sample.sample_surface(m_pr, 1024)
             eik_proj.append(surface_eikonal_mae(inr, th_va_proj[i : i + 1], ps_pr))
         if i < 8:
@@ -174,14 +175,16 @@ def main():
         "code_dim": inr.code_dim,
         "n_train_pilot": len(tr_c),
         "k_dim": k_dim,
-        "p2_unseen16_f1_pct": round(float(np.mean(f1_p2)), 2),
-        "p2_unseen16_ucd2": round(float(np.nanmean(cd_p2)), 6),
-        "p2_unseen16_1comp_pct": round(100.0 * float(np.mean(c1_p2)), 1),
-        "p2_unseen16_eikmae": round(float(va_eik.mean().item()), 4),
-        "svd_unseen16_f1_pct": round(float(np.mean(f1_proj)), 2),
-        "svd_unseen16_ucd2": round(float(np.nanmean(cd_proj)), 6),
-        "svd_unseen16_1comp_pct": round(100.0 * float(np.mean(c1_proj)), 1),
-        "svd_unseen16_eikmae": round(float(np.nanmean(eik_proj)), 4),
+        "p2_unseen16_f1_pct": round(float(np.mean(f1_p2[:16])), 2),
+        "p2_unseen32_f1_pct": round(float(np.mean(f1_p2)), 2),
+        "p2_unseen_ucd2": round(float(np.nanmean(cd_p2)), 6),
+        "p2_unseen_1comp_pct": round(100.0 * float(np.mean(c1_p2)), 1),
+        "p2_unseen_eikmae": round(float(va_eik.mean().item()), 4),
+        "svd_unseen16_f1_pct": round(float(np.mean(f1_proj[:16])), 2),
+        "svd_unseen32_f1_pct": round(float(np.mean(f1_proj)), 2),
+        "svd_unseen_ucd2": round(float(np.nanmean(cd_proj)), 6),
+        "svd_unseen_1comp_pct": round(100.0 * float(np.mean(c1_proj)), 1),
+        "svd_unseen_eikmae": round(float(np.nanmean(eik_proj)), 4),
         "svd_unseen_val_var_pct": val_var_pct,
         "svd_val_var_by_k": svd_val_var_by_k,
         "global_eff_rank": round(effective_rank(tr_c), 1),
