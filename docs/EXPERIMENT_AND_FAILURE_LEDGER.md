@@ -256,3 +256,20 @@
   - Visually `#0` (`c=20`), `#1` (`90.3% c=1`), `#2` (`83.5% c=1`), and `#3` (`69.1% c=5`) are clean, solid chairs! Multi-seed audit revealed `big50_1c` (ignoring `<50`-face dust specks) is **`81.2%`** (seed 42) and **`87.5%`** (seed 45), proving the raw component count inflation (`c=20` on `#0`) comes from **microscopic `<50`-face surface dust specks / interior micro-bubbles** where free-space & near-surface SDFs cross zero by `~1e-3`.
 - **Mathematical Diagnosis:** `phase2_fitter.py` only penalized one-sided interior `asym_weight * flip_weight`, with **zero** symmetric sign-consistency hinge on exterior near-surface points (`ss > +0.001`) or uniform free-space points (`su > +0.003`), allowing microscopic zero-crossings (`±0.001`) to spawn tiny disconnected `<50`-face specks under `+15%` code noise.
 - **Action Taken (Probe -> Try 20):** Test a category-agnostic **symmetric SDF sign-margin hinge** (`l_sign_s` + `l_sign_u`, zero outward bloat!) on `1df9a66` right now; if it eliminates micro-specks while keeping `Val16/Val32 F@1% >= 82%` and `Noise15_1C >= 75%`, integrate into `phase1_trainer.py` + `phase2_fitter.py` and run full Gate 1 + Gate 2!
+
+---
+
+### Try 20 — Gate 1: Smooth Anchor Overlap `sigma ∈ [0.22, 0.46]` + Symmetric Sign-Margin Hinge on `D=320, 1,280-D` `weight_atoms` (`9e27a46`) — **BEATS v3 `7,441-D` ON `Val[:16]` (`83.07% vs 82.87%`), FAILED RAW `Noise15_1C` DUE TO 8-FACE SINGLE-VOXEL DOTS [BREAKTHROUGH]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 15.48m (`pilot_steps=10000`, 1,024 chairs, `ZeroL1=0.00558, SurfL1=0.00805, Eik=0.1474, RMS=0.388`).
+- **Config Diff:** `anchors_sigma` init `0.42`, clamp `[0.22, 0.46]`, `wbase_wd=0.09`, `phase1: eik=0.40, asym=2.0, sign_weight=4.0`, `phase2: asym=1.8, flip=1.2, sign_weight=6.0, eik=0.30, reg=1.0e-2`.
+- **Gate 1 Metrics:**
+  - `w_base_fro = [11.30, 8.48, 4.87]` (`spec_norms = [5.960, 4.663, 1.447]`, $\prod \sigma_l = 40.2$) — **PASS**
+  - `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`unseen16_clean_f1_pct = 83.07%`** (`uCD2 = 0.000127`, **BEATS v3 `7,441-D` `82.87%` with `5.8×` fewer dims!**), `noise15_f1_pct = 76.65%`!
+  - `locality_leak_ratio = 0.0649` — **PASS**, `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2203` — **PASS**
+  - `clean_1comp = 56.2%`, `noise15_1comp = 50.0%` (**FAIL** `< 70%`).
+- **Visual & Face-Count Forensic Audit (`gate1_9e27a46.png`, `task-669`):**
+  - Visually `#0=67.0%`, `#1=92.7% c=1`, `#2=85.2%`, `#3=73.7%` (+11.8 pts over v3!), `#5=97.0% c=1` are the sharpest chairs achieved in CFSD v4!
+  - Exact component face-count breakdown revealed that `CH00` (`[84650, 8, 8, 8, 8]`), `CH03` (`[63602, 8, 8, 8, 8, 8]`), and `CH09` (`[69514, 8, 8, 8]`) were **single-voxel 8-triangle octahedra** caused by `sign_weight=6.0` being too aggressive relative to `asym=1.8, flip=1.2`.
+  - Controlled Phase 2 A/B on the exact same frozen `9e27a46` checkpoint (`BAL_A28_F16_S3`: `asym=2.8, flip=1.6, sign_w=3.0, eik=0.28, reg=1e-2`) immediately jumped `Clean 1C: 56.2% -> 75.0%` and `Noise15_1C: 50.0% -> 68.8%` (`11/16`, 1 chair shy of `75%`) while keeping `Val16 = 81.21%`, `Val32 = 81.79%`.
+- **Action Taken (Try 21):** Calibrate Phase 2 margin on `9e27a46` (`asym=3.0, flip=1.8, sign_w=3.0, reg=1.4e-2, eik=0.30`) and check both Gate 1 (`Noise15_1C >= 75%`) and Gate 2 (`ValVar`, `SVD-512D F@1%`, `P2 F@1%`, `Cluster Gap`).

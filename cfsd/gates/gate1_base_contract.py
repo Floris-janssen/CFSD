@@ -24,6 +24,7 @@ def main():
     ap.add_argument("--n_pilot_shards", type=int, default=64, help="64 shards x 16 = 1,024 stratified train chairs")
     ap.add_argument("--chairs_per_shard", type=int, default=16)
     ap.add_argument("--force", action="store_true", help="Force retrain even if checkpoint matches git commit")
+    ap.add_argument("--reuse_p1", action="store_true", help="Reuse existing Phase 1 ckpt when only Phase 2 config changed")
     args = ap.parse_args()
 
     cfg = load_yaml_config(args.config)
@@ -51,7 +52,7 @@ def main():
 
     cur_commit = get_git_commit()
     need_train = args.force or (not os.path.exists(p1_ckpt))
-    if not need_train:
+    if not need_train and not args.reuse_p1:
         old_ck = safe_load(p1_ckpt)
         if old_ck.get("git_commit") != cur_commit:
             print(f"[Gate 1] Existing pilot ckpt commit ({old_ck.get('git_commit')}) != HEAD ({cur_commit}); retraining fresh.", flush=True)

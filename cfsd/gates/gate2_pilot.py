@@ -51,8 +51,13 @@ def main():
         print(f"[Gate 2 Pilot] Fitted train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
 
     va_sh = safe_load(idx_d["splits"]["val"]["shards"][0]["shard_pt"])
-    n_val = min(32, len(va_sh["gt"]))
-    va_c, _, _, _, va_eik = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][:n_val], va_sh["surf"][:n_val], va_sh["unif"][:n_val], init_mean, cfg["phase2"], compute_fisher=False)
+    n_val = min(64, len(va_sh["gt"]))
+    va_c_l, va_eik_l = [], []
+    for st in range(0, n_val, BS):
+        en = min(n_val, st + BS)
+        vc_b, _, _, _, ve_b = fit_batch_cores_and_fp32_fisher(inr, va_sh["gt"][st:en], va_sh["surf"][st:en], va_sh["unif"][st:en], init_mean, cfg["phase2"], compute_fisher=False)
+        va_c_l.append(vc_b); va_eik_l.append(ve_b)
+    va_c, va_eik = torch.cat(va_c_l), torch.cat(va_eik_l)
 
     tr_c = torch.cat(tr_codes).float()
     tr_f = torch.cat(tr_fish).float()
@@ -176,12 +181,14 @@ def main():
         "n_train_pilot": len(tr_c),
         "k_dim": k_dim,
         "p2_unseen16_f1_pct": round(float(np.mean(f1_p2[:16])), 2),
-        "p2_unseen32_f1_pct": round(float(np.mean(f1_p2)), 2),
+        "p2_unseen32_f1_pct": round(float(np.mean(f1_p2[:32])), 2),
+        "p2_unseen64_f1_pct": round(float(np.mean(f1_p2)), 2),
         "p2_unseen_ucd2": round(float(np.nanmean(cd_p2)), 6),
         "p2_unseen_1comp_pct": round(100.0 * float(np.mean(c1_p2)), 1),
         "p2_unseen_eikmae": round(float(va_eik.mean().item()), 4),
         "svd_unseen16_f1_pct": round(float(np.mean(f1_proj[:16])), 2),
-        "svd_unseen32_f1_pct": round(float(np.mean(f1_proj)), 2),
+        "svd_unseen32_f1_pct": round(float(np.mean(f1_proj[:32])), 2),
+        "svd_unseen64_f1_pct": round(float(np.mean(f1_proj)), 2),
         "svd_unseen_ucd2": round(float(np.nanmean(cd_proj)), 6),
         "svd_unseen_1comp_pct": round(100.0 * float(np.mean(c1_proj)), 1),
         "svd_unseen_eikmae": round(float(np.nanmean(eik_proj)), 4),
