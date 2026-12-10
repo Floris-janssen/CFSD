@@ -1,0 +1,252 @@
+% ==============================================================================
+% SECTION 8: APPENDIX
+% ==============================================================================
+\section{Machine-Checked Lean~4 Formal Verification}
+\label{app:lean4}
+
+Every core algebraic and metric claim of \methodv{} is mechanically verified in \textbf{Lean~4} inside \texttt{formal/CFSD/} with \textbf{zero \texttt{sorry}s} and zero external dependencies beyond a self-contained ordered-field linear algebra library (\texttt{LinAlg.lean}, 480 lines). Running \texttt{lake build} inside \texttt{formal/} checks all four modules (\texttt{1,107} total lines of formal proofs) in under 4 seconds. \Cref{tab:lean4_summary} maps each Lean~4 theorem to its source module, paper statement, and numerical gate invariant verified in PyTorch.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Summary of Machine-Checked Lean~4 Formal Proofs (\texttt{formal/CFSD/}, Zero \texttt{sorry}s).} Every mathematical invariant in \cref{sec:method} is both formally proved over any ordered field $K$ and empirically audited to floating-point precision in PyTorch.}
+\label{tab:lean4_summary}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllc@{}}
+\toprule
+\textbf{Paper Result} & \textbf{Lean~4 Module (Lines)} & \textbf{Verified Theorem Identifier(s)} & \textbf{PyTorch Gate Audit} & \textbf{Measured Value} \\
+\midrule
+Infrastructure & \texttt{LinAlg.lean} (480) & \texttt{OrderedField}, \texttt{frobDot\_left/right\_ortho} & QR orthonormality err & $1.0{\times}10^{-6}$ \\
+\cref{thm:isometry} & \texttt{GaugeIsometry.lean} (128) & \texttt{canonical\_frobenius\_isometry}, \texttt{canonical\_map\_injective} & \texttt{frob\_isometry\_rel\_err} & $1.0{\times}10^{-7}$ \\
+\cref{thm:convexity} & \texttt{LinearConvexity.lean} (167) & \texttt{cfsd\_convex\_exact}, \texttt{lora\_bilinear\_midpoint\_defect} & 4-arm midpoint EikMAE & $0.171$ vs.\ $0.485$--$0.572$ \\
+\cref{thm:fisher} & \texttt{FisherCompression.lean} (332) & \texttt{semi\_whitened\_projector\_p\_invariant}, \texttt{fisher\_projector\_idempotent}, & Gate~2/3 Fisher-SVD & $79.37\%$ val / $90.43\%$ tr \\
+ & & \texttt{fisher\_projector\_self\_adjoint}, \texttt{fisher\_compression\_optimal} & zero-VAE F@1\% & $80.78\%$ F@1\% \\
+\cref{thm:locality} & \texttt{FisherCompression.lean} & \texttt{anchor\_spatial\_locality\_bound} & Gate~1 locality leak & $0.0785$ ($< 0.10$) \\
+\cref{thm:apg} & \texttt{FisherCompression.lean} & \texttt{apg\_orthogonal\_and\_contractive} & Gate~4 APG 1-NNA & $47.66\%$ ($100\%$ valid) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+Below we reproduce the exact verified Lean~4 theorem signatures from \texttt{GaugeIsometry.lean}, \texttt{LinearConvexity.lean}, and \texttt{FisherCompression.lean} (proof bodies compiled via \texttt{lake build} without \texttt{sorry}):
+
+\begin{lstlisting}[caption={Verified Lean~4 signatures for Theorems~1 and~2 (\texttt{GaugeIsometry.lean}, \texttt{LinearConvexity.lean}).}]
+-- Theorem 1: Exact Frobenius Isometry
+theorem canonical_frobenius_isometry {d r k : Nat}
+    (U V : Mat K d r) (hU : ColOrthonormal U) (hV : ColOrthonormal V)
+    (B : Fin k → Mat K r r) (hB : FrobOrthonormal B)
+    (α β : Vec K k) :
+    frobNormSq (matSub (canonicalDeltaW U V B α)
+                       (canonicalDeltaW U V B β)) =
+    normSq (vecSub α β)
+
+-- Corollary 1.1: Zero Gauge Freedom / Injectivity
+theorem canonical_map_injective {d r k : Nat}
+    (U V : Mat K d r) (hU : ColOrthonormal U) (hV : ColOrthonormal V)
+    (B : Fin k → Mat K r r) (hB : FrobOrthonormal B)
+    {α β : Vec K k}
+    (heq : canonicalDeltaW U V B α = canonicalDeltaW U V B β) :
+    α = β
+
+-- Theorem 2a: Exact Linear Weight-Space Convexity
+theorem cfsd_convex_exact {d r k : Nat}
+    (Wbase : Mat K d d) (U V : Mat K d r)
+    (B : Fin k → Mat K r r) (t : K) (α β : Vec K k) :
+    matAdd Wbase (canonicalDeltaW U V B (vecLerp t α β)) =
+    matLerp t (matAdd Wbase (canonicalDeltaW U V B α))
+              (matAdd Wbase (canonicalDeltaW U V B β))
+
+-- Theorem 2b: Bilinear LoRA Midpoint Cross-Term Defect
+theorem lora_bilinear_midpoint_defect {d r : Nat} (t : K)
+    (A₁ A₂ B₁ B₂ : Mat K d r) :
+    matSub (matMul (matLerp t A₁ A₂) (matT (matLerp t B₁ B₂)))
+           (matLerp t (matMul A₁ (matT B₁)) (matMul A₂ (matT B₂))) =
+    matScale (-(t * (1 - t)))
+             (matMul (matSub A₁ A₂) (matT (matSub B₁ B₂)))
+\end{lstlisting}
+
+\newpage
+\begin{lstlisting}[caption={Verified Lean~4 signatures for Theorems~3, 4, and~5 (\texttt{FisherCompression.lean}).}]
+-- Theorem 3a: Semi-Whitening Exponent Invariance
+theorem semi_whitened_projector_p_invariant {p r : Nat}
+    (d dInv : Vec K p) (Vd : Mat K p r) (sP sInvP : Vec K r)
+    (hs : ∀ k, sP k * sInvP k = 1) :
+    matMul (fisherDec dInv Vd sP) (fisherEnc sInvP Vd d) =
+    fisherProj dInv Vd d
+
+-- Theorem 3d: Global Compression Optimality under Fisher Metric
+theorem fisher_compression_optimal {p r : Nat}
+    (d dInv : Vec K p) (Vd : Mat K p r)
+    (hd : ∀ i, d i * dInv i = 1) (hV : ColOrthonormal Vd)
+    (x u : Vec K p) :
+    let P  := fisherProj dInv Vd d
+    let px := matVec P x
+    let y  := matVec P u
+    fisherNormSq d (vecSub x px) ≤ fisherNormSq d (vecSub x y)
+
+-- Theorem 4: Anchor Spatial Localization Bound
+theorem anchor_spatial_locality_bound {n : Nat}
+    (g eps : K) (hg : 0 ≤ g) (hle : g ≤ eps) (u : Vec K n) :
+    normSq (vecScale g u) ≤ (eps * eps) * normSq u
+
+-- Theorem 5: APG Orthogonality & Norm Contraction
+theorem apg_orthogonal_and_contractive {n : Nat}
+    (v Δ : Vec K n) (η : K)
+    (hv : normSq v ≠ 0) (hη : η * η ≤ 1) :
+    let c := dot Δ v / normSq v
+    let dPar := vecScale c v
+    let dPerp := vecSub Δ dPar
+    dot dPar dPerp = 0 ∧
+    normSq (vecAdd (vecScale η dPar) dPerp) ≤ normSq Δ
+\end{lstlisting}
+
+% ==============================================================================
+% APPENDIX B: COMPLETE 28-ITERATION CHRONOLOGICAL LEDGER
+% ==============================================================================
+\section{Complete 28-Iteration Experiment \& Failure Ledger}
+\label{app:ledger}
+
+\Cref{tab:full_ledger} documents every single experimental run in our chronological ledger (Run~0 through Try~28 plus Gates~3--5), including every failed attempt, git commit hash, key metrics, and exact root-cause diagnosis. No negative results were omitted.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Complete Chronological Experiment \& Failure Ledger (Run~0 through Gate~5).} Every Gate~1--5 run executed on NVIDIA Tesla~T4 (Run~0--Try~5) and NVIDIA~L4 (Tries~6--28, Gates~3--5). F@1\% uses 8k parity through Try~27 and symmetric 16k from Try~28 onward (see \cref{sec:setup}).}
+\label{tab:full_ledger}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llccccccl@{}}
+\toprule
+\textbf{Run} & \textbf{Commit} & \textbf{Gate} & \textbf{Dim} & $\max\fnorm{W}$ & \textbf{Clean F@1\%} & \textbf{Noise15 1C} & \textbf{MidEik / Leak} & \textbf{Status \& Root-Cause Diagnosis} \\
+\midrule
+R0 & \texttt{12f723a} & G0 & 7,441 & --- & 82.5$\to$50.7\% & --- & --- & \textbf{PASS:} Shaded mesh yardstick proves v3 S3 collapse \\
+T1 & \texttt{12f723a} & G1 & 5,929 & 11.36 & 75.38\% & 56.2\% & 0.303 / 0.090 & FAIL: $\omega_{\mathrm{loc}}\!\le\!16$ + weak surface-only Eikonal \\
+T2 & \texttt{a1f34e0} & G1 & 5,929 & 13.26 & 75.75\% & 37.5\% & 0.277 / 0.013 & FAIL: Unscaled $\Delta w_{\mathrm{out}}$ blasted by isotropic noise \\
+T3 & \texttt{c0e55df} & G1 & 5,929 & 13.20 & 78.88\% & 68.8\% & 0.240 / 0.073 & FAIL (hairline): $0.10{\times}$ output gain (+31.3pt Noise15) \\
+T4 & \texttt{a55f33c} & G1 & 5,929 & 9.62 & 78.15\% & 75.0\% & 0.251 / 0.077 & FAIL (MidEik +0.011): P2 Eikonal lacked off-surf pts \\
+T5 & \texttt{4c78d07} & G1/2 & 5,929 & 10.41 & 78.58\% & 81.2\% & 0.225 / 0.092 & G1 PASS / G2 FAIL: ValVar $62.7\%$, Gap $+0.050$ ($11.6{\times}$) \\
+T6 & \texttt{ad81620} & G1/2 & 2,897 & 10.94 & 76.96\% & 56.2\% & 0.241 / 0.015 & FAIL: ValVar $\uparrow 71.1\%$, but $r_l{=}8$ starved local expressivity \\
+T7 & \texttt{ad829ac} & G1 & 1,921 & 12.10 & 69.34\% & 37.5\% & 0.266 / 0.013 & FAIL: \texttt{svd\_diag} removed cross-channel mix ($7.3$ comps) \\
+T8 & \texttt{a7931ff} & G1 & 1,024 & 10.48 & 74.86\% & 68.8\% & 0.186 / 0.051 & FAIL (1 chair): First WA ($0.0$ iso err); QR init norm $4.67$ \\
+T9 & \texttt{9bb3b45} & G1 & 1,024 & 10.74 & 79.56\% & 68.8\% & 0.201 / 0.086 & FAIL (1 chair): Unit-col QR +4.7pt F@1\%; diag hit 87.5\% \\
+T10 & \texttt{8ce4cdd} & G1/2 & 1,024 & 11.12 & 78.90\% & 75.0\% & 0.192 / 0.021 & G1 PASS / G2 ValVar \textbf{89.4\%}, SVD 73.8\%, P2 78.4\% \\
+T11 & \texttt{04e2955} & G1/2 & 1,024 & 12.32 & 78.53\% & 75.0\% & 0.216 / 0.100 & G1 PASS / G2 3/4 PASS (Gap $+0.108$, 88.8\% ValVar) \\
+T12 & \texttt{3174767} & G1 & 1,280 & 10.97 & 79.73\% & 75.0\% & 0.214 / 0.305 & FAIL (Leak $0.305$): Unbounded anchor $\sigma \le 0.85$ drifted \\
+T13 & \texttt{0c6b18f} & G1 & 1,280 & 9.72 & 78.11\% & 68.8\% & 0.207 / 0.036 & FAIL (1 chair): Tight $\sigma\!\le\!0.36$ caused octant dead-zones \\
+T14 & \texttt{42671a0} & G1 & 1,280 & 11.22 & 76.19\% & 62.5\% & 0.225 / 0.185 & FAIL: Softmax routing broke off-surf decay; found 10$\times$ bloat \\
+T15 & \texttt{3356030} & G1 & 1,024 & 14.27 & 82.45\% & 56.2\% & 0.225 / 0.037 & FAIL: Anti-bloat + 0.707 skip blew $W_{\mathrm{base}}$ \& sine ripples \\
+T16 & \texttt{88b991c} & G1 & 1,024 & 8.83 & 80.03\% & 62.5\% & 0.214 / 0.028 & FAIL: Damped 0.25 skip + strong WD ($0.16$) still leaked sine \\
+T17 & \texttt{f395344} & G1 & 1,024 & 10.56 & 80.82\% & 62.5\% & 0.197 / 0.025 & FAIL: 4L + 0.35 skip proved raw-sine skip spawns ripples \\
+T18 & \texttt{fdb9fb8} & G1 & 1,024 & 11.85 & 80.33\% & 43.8\% & 0.218 / 0.025 & FAIL: 4L non-res doubled $\prod\sigma_l{=}71.0$ + pinhole bloat \\
+T19 & \texttt{1df9a66} & G1 & 1,280 & 11.86 & 81.52\% & 50.0\% & 0.224 / 0.031 & FAIL: 3L $D{=}320$; $<50$-face micro-specks (big50: 81.2\%) \\
+T20 & \texttt{9e27a46} & G1 & 1,280 & 11.30 & 83.07\% & 50.0\% & 0.220 / 0.065 & FAIL: Smooth $\sigma\!\in\![0.22,0.46]$; sign hinge $=6$ spawned dots \\
+T21 & \texttt{bb1cfa8} & G1 & 1,280 & 11.30 & 81.58\% & 68.8\% & 0.201 / 0.064 & FAIL (1 chair): Calibrated P2 margin ($3.0/1.8/2.0$) \\
+T22 & \texttt{42ad4b0} & G1/2 & 1,280 & 11.30 & 80.38\% & 75.0\% & 0.194 / 0.059 & G1 PASS / G2 3/4 (ValVar 85.6\%, Gap $+0.122$, P2 82.5\%) \\
+T23 & \texttt{5a054ed} & G1 & 1,792 & 11.87 & 83.63\% & 56.2\% & 0.193 / 0.074 & FAIL: 3L $D{=}384$ lowest $\prod\sigma_l{=}31.2$; loose P2 reg $10^{-2}$ \\
+T24 & \texttt{ba3f740} & G1 & 1,792 & 11.87 & 82.84\% & 68.8\% & 0.164 / 0.075 & FAIL (1 chair): Clean 1C 87.5\%, MidEik 0.164; \texttt{lr=2.1e-2} \\
+T25 & \texttt{6091f7a} & G1/2 & 1,792 & 11.87 & 82.43\% & 75.0\% & 0.162 / 0.074 & G1 PASS / G2 3/4 (ValVar 80.7\%, P2 Val64 84.48\% $-0.52$) \\
+T26 & \texttt{74523e6} & G1 & 1,792 & 11.87 & 83.07\% & 68.8\% & 0.176 / 0.073 & FAIL (1 chair): Raised \texttt{zero\_w=5.4}; reg $1.85{\times}10^{-2}$ loose \\
+T27 & \texttt{d4b07f4} & G1/2 & 1,792 & 11.87 & 82.80\% & 75.0\% & 0.170 / 0.079 & G1 PASS / G2 Val64 84.85\% (8k); 1-NN \textbf{96.49\%} \\
+\rowcolor{rowtint}
+\textbf{T28} & \texttt{4394aa8} & \textbf{G2} & \textbf{1,792} & \textbf{11.87} & \textbf{90.38\%} & \textbf{75.0\%} & \textbf{0.170 / 0.079} & \textbf{GATE 2 PASS (170 unseen, sym 16k):} SVD 80.8\%, Var 79.4\% \\
+\rowcolor{rowtint}
+\textbf{G3} & \texttt{e3e5999} & \textbf{G3} & \textbf{512} & --- & \textbf{85.59\%} & \textbf{75.0\%} & \textbf{0.122 Eik} & \textbf{GATE 3 PASS (6,099 chairs):} IoU 87.8\%, TrVar 90.4\% \\
+\rowcolor{rowtint}
+\textbf{G4} & \texttt{0d64583} & \textbf{G4} & \textbf{512} & --- & \textbf{56.7\% NNA} & \textbf{63.3\% 1C} & \textbf{4.90~ms} & \textbf{GATE 4 PASS:} 3-seed $N{=}256$, Reflow-2, 4-Arm, Hero-48 \\
+\rowcolor{rowtint}
+\textbf{G5} & \texttt{b491bd6} & \textbf{G5} & \textbf{1,792} & \textbf{11.47/12.1} & \textbf{91.8/81.0\%} & \textbf{87.5/81.2\%} & \textbf{0.141 / 0.200} & \textbf{GATE 5 PASS:} Zero-tuning Airplanes \& Tables \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{Distillation of Historical v0--v3 Lessons.}
+Prior to \methodv{}, our v0--v3 prototypes logged 36 empirical lessons that directly shaped \methodv{}'s design:
+(i)~Data hygiene: pre-watertighting ShapeNet melted 5-star wheels and thin brackets (solved by direct \texttt{ShapeNetSDF} raw zero-level sets);
+(ii)~Spectral control: Kaiming base initialization plus $\omega_{\max}{=}36$ caused $W_{\mathrm{base}}$ norm blowup ($34.4$) and high-frequency phase orthogonalization (solved by $\omega_{\mathrm{glob}}\!\le\!5.5, \omega_{\mathrm{loc}}\!\le\!11.5$ and explicit \texttt{wbase\_wd=0.10});
+(iii)~Fisher precision: FP16 accumulation zeroed $60.7\%$ of Fisher diagonals (solved by exact FP32 accumulation + $\sigma_\alpha^2$ Jacobian scaling);
+(iv)~Bottleneck dimensionality: widening Stage~3 from $512$-D to $768$-D ($24{\times}32$) injected 256 dimensions of fine noise that crashed DiT single-component rate from $48\%$ to $25.2\%$, empirically confirming VA-VAE~\cite{yao2025vavae};
+(v)~ODE guidance: unclipped standard CFG blew up fine-band energy, motivating APG~\cite{sadat2025apg}, Autoguidance~\cite{karras2024autoguidance}, and gentle high-band spectral tapering ($\tau{=}0.10$).
+
+% ==============================================================================
+% APPENDIX C: COMPLETE HYPERPARAMETERS & COMPUTE BREAKDOWN
+% ==============================================================================
+\section{Hyperparameter \& Architecture Specification}
+\label{app:hyperparams}
+
+\Cref{tab:hyperparams} lists every hyperparameter in \texttt{configs/v4\_default.yaml} across Phases~1--4, together with exact wall-clock runtimes measured on a single NVIDIA~L4 (24\,GB) GPU.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Complete \methodv{} Hyperparameter Specification (\texttt{configs/v4\_default.yaml}) and Single-L4 Runtime Breakdown.}}
+\label{tab:hyperparams}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Pipeline Stage} & \textbf{Key Hyperparameters} & \textbf{Single-L4 Runtime} \\
+\midrule
+\textbf{Phase 1: Base INR \& Frame} (\texttt{weight\_atoms}, 1,792-D) & $D{=}384$, $L{=}3$ non-residual SiLU; $r_{\mathrm{in}}{=}32$, $r_g{=}40$, $M{=}8$ anchors ($r_l{=}20$); $K_0{=}512, K_{\mathrm{loc}}{=}160$; $\omega_{\mathrm{glob}}\!\in\![2.0,5.5]$, $\omega_{\mathrm{loc}}\!\in\![5.0,11.5]$; $\sigma_m\!\in\![0.22,0.46]$; $B{=}32$, $\mathrm{lr}_{\mathrm{base}}{=}1.5{\times}10^{-3}$, $\mathrm{lr}_{\mathrm{frames}}{=}5{\times}10^{-3}$, $\mathrm{lr}_{\mathrm{codes}}{=}10^{-2}$, $\mathrm{lr}_{\mathrm{anc}}{=}2{\times}10^{-4}$, $\mathrm{wd}_{\mathrm{base}}{=}0.10$; $\lambda_e{=}0.40, w_a{=}2.8, \lambda_{\mathrm{sign}}{=}1.0$; unit-col QR init; $0.20{\times}$ input / $0.10{\times}$ output gain. & 23.7~min (12k st, 1,024 ch) \\
+\midrule
+\textbf{Phase 2: Per-Shape Fitting} (\& Exact FP32 Fisher) & 2,000 Adam steps/shard ($B{=}85$ shapes/shard, $\mathrm{lr}{=}2{\times}10^{-2}$); $\lambda_z{=}5.2, w_a{=}3.6$, $w_f{=}2.1, \lambda_{\mathrm{sign}}{=}0.0, \lambda_e{=}0.44$ (mixed surf+off-surf tet FD), $\lambda_r{=}2.1{\times}10^{-2}$; Rademacher GN Fisher: $P{=}8$ probes, $N_F{=}512$ surface pts, exact FP32, $\sigma_\alpha^2$ scaled. & 6.7~min / 85-ch shard ($\sim$7.0~h for 6,099 ch) \\
+\midrule
+\textbf{Phase 3: Spectral Skip VAE} (VA-VAE + 3D Curvature SDF) & $z \in \R^{512}$ ($16{\times}32$ ordered tokens), MLP hidden $768$, semi-whitening $p{=}0.50$; 90 epochs, $B{=}64$, $\beta_{\mathrm{KL}}{=}10^{-4}$, input noise $0.02$, $w_{\mathrm{asym}}{=}0.20$, $\lambda_{\mathrm{clip}}{=}0.05$; $\mathrm{lr}_{\mathrm{lin}}{=}1.2{\times}10^{-4}$, $\mathrm{lr}_{\mathrm{res}}{=}4.0{\times}10^{-4}$; cosine schedule; EMA $0.999$. & 19.1~min (90 ep $\times$ 12.7~s) \\
+\midrule
+\textbf{Phase 4A/4B: Spectral DiT} (\& 2-Rectified Flow + Audits) & $16{\times}32$ token seq, $D_{\mathrm{dit}}{=}384$, 10 layers, 6 heads ($\approx 20\text{M}$ params), energy $\gamma{=}0.35$; Dual cond: pooled OpenCLIP + 8-query Perceiver-T5 ($L_{\max}{=}72$); $B{=}128$; Stage~4A 18k steps $\to$ Stage~4B 14k steps; Reflow-2 on $2{,}048$ matched $(z_0, z_1)$ pairs; Heun 60-step (78.1~ms) / Reflow-2 NFE=2--4 (2.22--4.90~ms), spectral taper $\tau{=}0.10$. & 71.2~min total (4A+4B+RF2+audits) \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% ==============================================================================
+% APPENDIX D: EXTENDED SHADED MESH GALLERIES
+% ==============================================================================
+\section{Extended Shaded Mesh Galleries}
+\label{app:galleries}
+
+Figures~\ref{fig:gate1_pass}--\ref{fig:hero48} present our uncurated solid-triangle shaded mesh galleries across Gates~1, 2, 3, and~4, rendered directly from $128^3$ Marching Cubes zero-level sets without post-hoc mesh smoothing or component pruning.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/gate1_pass.png}
+    \caption{\textbf{Gate~1 Passing Shaded Gallery (Final \texttt{5a054ed} Base / Try~25 \texttt{6091f7a}, 1,792-D Weight-Atoms).} Unseen validation chairs under clean fitting ($82.4\%$ 8k F@1\%, $87.5\%$ 1-Comp, $0.137$ EikMAE), $+15\%$ isotropic code noise ($75.0\%$ 1-Comp, $81.3\%$ F@1\%), and linear weight-space midpoints ($100\%$ watertight, $0.162$ EikMAE, $\max\fnorm{W}{=}11.87$, Leak $= 0.074$). Try~27 (\texttt{d4b07f4}) on the same \texttt{5a054ed} base further raised 8k F@1\% to $82.8\%$ ($89.8\%$ symmetric 16k) with $87.5\%$ midpoint 1-Comp.}
+    \label{fig:gate1_pass}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/gate2_svd_floor.png}
+    \caption{\textbf{Gate~2 Zero-VAE 512-D Fisher-SVD Projection Floor (\texttt{4394aa8}, $N{=}170$ Unseen Chairs).} Paired Phase~2 ($90.38\%$ F@1\%) vs.\ pure linear 512-D Fisher-SVD ($80.78\%$ F@1\%, $0.123$ EikMAE, zero VAE training) on the 8 showcase chairs. Every chair remains structurally coherent and far sharper than v3's trained Stage~3 VAE ($50.7\%$).}
+    \label{fig:gate2_svd}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/gate3_noisy15.png}
+    \caption{\textbf{Gate~3 Latent Noise Stress Test ($+15\%$ Gaussian Noise Directly in 512-D Latent $z$, \texttt{e3e5999}).} Under severe $+15\%$ latent perturbation, $75.0\%$ of unseen validation chairs remain single-component ($7/8$ showcase chairs stay $c{=}1$: \texttt{\#1} $81.4\%$, \texttt{\#3} $79.3\%$, \texttt{\#4} $84.6\%$, \texttt{\#5} $92.7\%$, \texttt{\#7} $81.4\%$), verifying a smooth generative manifold for Phase~4.}
+    \label{fig:gate3_noisy}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/gate4_pure_vc.png}
+        \caption{\textbf{60-Step Heun Teacher (\texttt{v4\_pure\_vc\_t10}, 78.1~ms/chair):} $48.44\%$ 1-NNA, $58.59\%$ 1-Comp, Score $112.52$.}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/gate4_reflow2_nfe4.png}
+        \caption{\textbf{2-Rectified Flow Student (NFE=4, 4.90~ms/chair):} $51.95\%$ 1-NNA, $63.28\%$ 1-Comp, Score $116.41$ ($16{\times}$ faster, healing backrest holes).}
+    \end{subfigure}
+    \caption{\textbf{Gate~4 Uncurated Generated Chair Galleries: 60-Step Teacher vs.\ 4-Step 2-Rectified Flow.} Straightening the ODE trajectory on exact-matched $(z_0, z_1)$ pairs improves both speed ($16{\times}$) and topological solidity ($12/16$ clean $c{=}1$ chairs).}
+    \label{fig:gate4_galleries}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figures/gate4_hero48.png}
+    \caption{\textbf{Gate~4 Hero-48 Multi-Archetype Text-Conditioned Audit (12 Chair Archetypes $\times$ 4 Seeds).} \methodv{} attains $31.25\%$ OpenCLIP R@1 ($3.75{\times}$ random), $64.58\%$ R@3, near-zero intra-prompt cosine ($0.0492$), and large standardized training-set nearest-neighbor distance (mean $20.14$, min $10.47$, zero memorization). Common styles (dining, swivel, armchair, lounge, sofa, pedestal) render crisply, while rare thin-strut prompts (folding, bar stool, cantilever) expose our primary remaining failure mode (\cref{sec:limitations}).}
+    \label{fig:hero48}
+\end{figure*}

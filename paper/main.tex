@@ -1,0 +1,145 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% --- Page Geometry (CVPR / ICCV Camera-Ready Two-Column Proportions) ---
+\usepackage[top=0.88in, bottom=0.92in, left=0.68in, right=0.68in, columnsep=0.28in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{microtype}
+
+% --- Math & Formal Theorem Environments ---
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{bm}
+
+% --- Tables, Figures, Algorithms & Code ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+
+% --- Citations & Hyperlinks ---
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[pagebackref,breaklinks,colorlinks=true,citecolor=citeblue,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\definecolor{citeblue}{RGB}{24, 90, 166}
+\definecolor{linkblue}{RGB}{24, 90, 166}
+\definecolor{rowtint}{RGB}{239, 245, 252}
+\definecolor{failtint}{RGB}{253, 242, 240}
+\definecolor{codebg}{RGB}{247, 248, 250}
+\definecolor{codeframe}{RGB}{210, 216, 224}
+
+% --- Caption Styling ---
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[sub]{font=footnotesize,labelfont=bf}
+
+% --- Theorem Environments ---
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}[theorem]
+\newtheorem{proposition}{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+% --- Lean 4 Listing Style ---
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,section,variable,def,theorem,by,funext,simp,only,rw,apply,intro,exact,have,calc,let,if,then,else,fun,end,where,match,with},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]"
+}
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\scriptsize,
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  keywordstyle=\bfseries\color{citeblue},
+  commentstyle=\itshape\color{gray},
+  literate=
+    {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {Δ}{{$\Delta$}}1 {η}{{$\eta$}}1 {ε}{{$\varepsilon$}}1
+    {→}{{$\to$}}1 {←}{{$\leftarrow$}}1 {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\neq$}}1
+    {∧}{{$\wedge$}}1 {∀}{{$\forall$}}1 {∑}{{$\sum$}}1 {·}{{$\cdot$}}1
+    {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1 {‖}{{$\|$}}1
+    {ᵀ}{{$^{\top}$}}1 {²}{{$^{2}$}}1 {⁻}{{$^{-}$}}1 {¹}{{$^{1}$}}1 {ᵖ}{{$^{p}$}}1
+    {₁}{{$_{1}$}}1 {₂}{{$_{2}$}}1 {∥}{{$\parallel$}}1 {⊥}{{$\perp$}}1
+}
+
+% --- Notation Macros ---
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\Lcal}{\mathcal{L}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\fnorm}[1]{\left\lVert #1 \right\rVert_F}
+\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
+\newcommand{\method}{\textup{\textsc{CFSD}}}
+\newcommand{\methodv}{\textup{\textsc{CFSD~v4}}}
+
+% --- Title Block ---
+\title{\vspace{-0.35in}\textbf{Canonical Frame Spectral Diffusion: Spatially-Localized Frobenius-Isometric Weight-Atom Spaces with a Fisher-Riemannian Spectral Bottleneck for 3D SDF Generation}}
+
+\author{
+  Floris Janssen\\
+  Independent 3D Generative Modeling Research\\
+  \texttt{https://github.com/Floris-janssen/CFSD}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ==============================================================================
+% ABSTRACT
+% ==============================================================================
+\begin{abstract}
+Generating high-fidelity 3D Signed Distance Functions (SDFs) directly in neural weight space is attractive because every sample is a continuous, resolution-independent implicit surface, yet raw neural weights suffer from three coupled pathologies: (i) permutation ($S_D$) and bilinear ($GL(r)$) gauge symmetries that destroy linear convexity and cause severe midpoint artifacts; (ii) global Fourier cross-talk, where local part variations orthogonalize globally coupled weight vectors and collapse low-dimensional compression; and (iii) severe mismatch between Euclidean weight-space distance and 3D surface geometry. We present \textbf{Canonical Frame Spectral Diffusion (\methodv{})}, a three-pillar, category-agnostic framework accompanied by machine-checked \textbf{Lean~4} formal proofs (zero \texttt{sorry}s) and a zero-backtrack contract-gated validation protocol across 28 systematically logged iterations.
+First, we introduce a \emph{Spatially-Localized Frobenius-Isometric Weight-Atom Frame}: a frozen three-layer base INR ($D{=}384$) modulated linearly by QR-orthonormal matrix-atom dictionaries partitioned into one global block and $M{=}8$ unsupervised 3D Gaussian spatial anchors ($\alpha \in \R^{1792}$), guaranteeing an exact Euclidean-to-Frobenius isometry $\fnorm{\Delta W(\alpha)-\Delta W(\beta)} = \norm{\alpha-\beta}_2$, zero gauge freedom, and exact linear convexity.
+Second, we pull back the 3D surface metric via an exact FP32 Rademacher Gauss-Newton diagonal Fisher estimator into a semi-whitened ($p{=}0.50$) Fisher-SVD skip KL-VAE (\textbf{512-D}, $16{\times}32$ ordered tokens) trained with curvature/thin-slab 3D SDF distillation and VA-VAE CLIP alignment.
+Third, we train a warm-started 1D Spectral Flow Matching DiT with pooled OpenCLIP and an 8-query Perceiver-T5 resampler, followed by 2-Rectified Flow distillation.
+On \texttt{EPFL-IVRL/ShapeNetSDF} Chairs, \methodv{} achieves \textbf{90.38\%} unseen Phase~2 F@1\% ($4.2{\times}$ fewer parameters than our 7,441-D global baseline), raises unseen 512-D Fisher-SVD variance from \textbf{51.3\%} to \textbf{79.37\%} (\textbf{80.78\%} unseen F@1\% with \emph{zero} VAE), and jumps Stage~3 VAE unseen reconstruction from \textbf{50.7\%} to \textbf{85.59\%} F@1\% (\textbf{+34.9~pts}, 87.82\% IoU). In a parameter-matched 4-arm gauge proof, \methodv{} cuts surface SDF L1 by \textbf{2.0$\times$} and linear midpoint Eikonal error by \textbf{2.8--3.3$\times$} versus unconstrained LoRA, asymmetric LoRA, and CVPR~2026 \texttt{mLoRA-Asym}. Our 2-Rectified Flow DiT generates valid 3D SDFs in \textbf{2.22--4.90~ms/shape} (2--4 steps, 61.7--63.3\% single-component, 51.2--52.0\% 1-NNA, 3-seed $N{=}256$ $128^3$ 1-NNA \textbf{56.70\%}), supports zero-shot spatial anchor swapping and soft-release spectral part editing, and transfers with \emph{zero} hyperparameter tuning to Airplanes (\textbf{91.78\%} F@1\%) and Tables (\textbf{81.00\%} F@1\%). We report all 28 ablations, negative results, and remaining failure modes in full.
+\end{abstract}
+
+% ==============================================================================
+% MAIN SECTIONS
+% ==============================================================================
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_method}
+\input{sections/04_setup}
+\input{sections/05_results}
+\input{sections/06_ablations}
+\input{sections/07_limitations_conclusion}
+
+% ==============================================================================
+% REFERENCES
+% ==============================================================================
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+% ==============================================================================
+% APPENDIX
+% ==============================================================================
+\clearpage
+\appendix
+\input{sections/08_appendix}
+
+\end{document}

@@ -1,0 +1,75 @@
+% ==============================================================================
+% SECTION 6: COMPREHENSIVE ABLATIONS, NEGATIVE RESULTS & POSTMORTEM
+% ==============================================================================
+\section{Comprehensive Ablations and Negative Results}
+\label{sec:ablations}
+
+A defining contribution of this study is our complete, unbroken empirical record across \textbf{28 systematically logged iterations} (Tries~1--28) plus historical v0--v3 failure modes. Every design choice in \methodv{} was validated against explicit falsification criteria; we summarize the decisive ablations below (full 28-row ledger in \cref{app:ledger}) and visualize the scaling trajectory in \cref{fig:ablation_gauge}a.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_ablation_and_gauge.pdf}
+    \caption{\textbf{Empirical Ablation Trajectory and 4-Arm Gauge-Freedom Proof.} \textbf{(a)} All key passing and failing architectures plotted on uniform 8k-point F@1\% parity vs.\ $+15\%$ code-noise single-component rate: diagonal modulation (\texttt{T7}), isotropic noise (\texttt{T2}), softmax routing (\texttt{T14}), raw-sine residual skips (\texttt{T15, T17}), and 4-layer Lipschitz blowup (\texttt{T18}) all fail Gate~1, while 3-layer Frobenius-isometric \texttt{weight\_atoms} shifts the Pareto frontier rightward from $1{,}024$-D $\to 1{,}280$-D $\to 1{,}792$-D ($89.8\%$ at symmetric 16k). \textbf{(b)} 4-arm parameter-matched comparison confirming $2.0{\times}$ lower SDF L1 and $2.8$--$3.3{\times}$ lower midpoint Eikonal error than all LoRA variants.}
+    \label{fig:ablation_gauge}
+\end{figure*}
+
+\paragraph{1. Core Parameterization: Dense vs.\ Compact Dense vs.\ Diagonal vs.\ Weight-Atoms (\cref{tab:ablation_core}).}
+Comparing four core modes under identical Gate~1/2 protocols proves why \emph{both} cross-channel coupling and orthonormal atom projection are essential:
+\begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{Unconstrained Local Dense (Try~5, 5,929-D):} Passes Gate~1 cleanly ($81.2\%$ Noise15 1-Comp), but $11.6{\times}$ compression into 512-D leaves excess cross-layer nullspace drift, capping unseen 512-D Fisher-SVD variance at $62.73\%$ (Gate~2 FAIL).
+    \item \textbf{Compact Dense (Try~6, 2,897-D):} Halving core rank lifts unseen ValVar to $71.10\%$, confirming compression ratio controls variance, but per-block audits reveal $R_{\mathrm{glob}}/R_{\mathrm{loc}}$ still carry high effective ranks ($180.9 / 243.2$) while starving local rank ($r_l{=}8$) drops Noise15 1-Comp to $56.2\%$.
+    \item \textbf{Pure Diagonal Modulation (Try~7, \texttt{svd\_diag}, 1,921-D):} Setting $\Delta W_l = U_l \mathrm{diag}(s_l) V_l^\top$ (full rank 256, zero off-diagonal mixing, analogous to FiLM/Spatial Functa~\cite{perez2018film,bauer2023spatialfuncta}) suffers catastrophic 3D SDF degradation: clean F@1\% plunges $-9.2$~pts to $69.34\%$, meshes shatter into $7.31$ mean components, and Noise15 1-Comp collapses to $37.5\%$.
+    \item \textbf{Frobenius-Isometric Weight Atoms (Tries~10, 22, 27/28):} Preserving full cross-channel matrices inside orthonormal atom dictionaries simultaneously solves expressivity and compressibility: $1{,}024$-D hits \textbf{89.38\% ValVar}, $1{,}280$-D hits \textbf{85.61\% ValVar} and $+0.1223$ cluster gap, and $1{,}792$-D ($D{=}384$) trades just $6.2$~pts of excess ValVar headroom ($79.37\% \ge 72\%$) to push unseen P2 F@1\% to \textbf{90.38\%} and zero-VAE SVD-512D F@1\% to \textbf{80.78\%}.
+\end{itemize}
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Controlled Core-Mode \& Architectural Ablations (Gate~1 \& Gate~2).} F@1\% reported at uniform 8k-pt parity across all ablations (with symmetric 16k score in parentheses for final Try~28). Bold indicates passing Gate~1/2 contracts.}
+\label{tab:ablation_core}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+\textbf{Try} & \textbf{Architecture / Intervention} & \textbf{Dim} & $\max\fnorm{W}$ & \textbf{Clean F@1\%} & \textbf{Noise15 1C} & \textbf{Leak} & \textbf{MidEik} & \textbf{512-D ValVar} & \textbf{Outcome / Root Cause} \\
+\midrule
+v3 & Global Dense ($D{=}256, r{=}48$) & 7,441 & 11.4 & 82.9\% (89.9) & --- & N/A & --- & 51.3\% & FAIL (global interference) \\
+T1 & Local Dense, $\omega_{\mathrm{loc}}\!\le\!16$, weak Eik & 5,929 & 11.36 & 75.4\% & 56.2\% & 0.090 & 0.303 & --- & FAIL (off-surf oscillations) \\
+T2 & Local Dense + IsoNoise ($\sigma{=}0.05$) & 5,929 & 13.26 & 75.8\% & 37.5\% & 0.013 & 0.277 & --- & FAIL (blasted $\Delta w_{\mathrm{out}}$) \\
+T5 & Local Dense + Off-Surf Tet Eik & 5,929 & \textbf{10.41} & 78.6\% & \textbf{81.2\%} & \textbf{0.092} & \textbf{0.225} & 62.7\% & G1 PASS / G2 FAIL (11.6$\times$) \\
+T6 & Compact Dense ($r_g{=}16, 8{\times}8$) & 2,897 & \textbf{10.94} & 77.0\% & 56.2\% & \textbf{0.015} & 0.241 & 71.1\% & G1 FAIL (starved $r_l$) \\
+T7 & Pure Diagonal (\texttt{svd\_diag}) & 1,921 & \textbf{12.10} & 69.3\% & 37.5\% & \textbf{0.013} & 0.266 & --- & FAIL (no cross-channel mix) \\
+\midrule
+T10 & Weight-Atoms ($D{=}256, 3\text{L}$) & 1,024 & \textbf{11.12} & 78.9\% & \textbf{75.0\%} & \textbf{0.021} & \textbf{0.192} & \textbf{89.4\%} & G1 PASS / G2 ValVar +38pt \\
+T12 & WA ($D{=}256$), unbounded $\sigma\!\le\!0.85$ & 1,280 & \textbf{10.97} & 79.7\% & \textbf{75.0\%} & 0.305 & \textbf{0.214} & --- & FAIL (anchor $\sigma$ drift) \\
+T14 & WA ($D{=}256$), Softmax Routing & 1,280 & \textbf{11.22} & 76.2\% & 62.5\% & 0.185 & \textbf{0.225} & --- & FAIL (non-decaying $g_m$) \\
+T15 & WA ($D{=}256$), $0.707$ Sine-Skip & 1,024 & 14.27 & 82.5\% & 56.2\% & \textbf{0.037} & \textbf{0.225} & --- & FAIL ($W_{\mathrm{base}}$ \& sine ripples) \\
+T17 & WA ($D{=}256, 4\text{L}$), $0.35$ Sine-Skip & 1,024 & \textbf{10.56} & 80.8\% & 62.5\% & \textbf{0.025} & \textbf{0.197} & --- & FAIL (sine-skip ripples) \\
+T18 & WA ($D{=}256, 4\text{L}$, non-res) & 1,024 & \textbf{11.85} & 80.3\% & 43.8\% & \textbf{0.025} & \textbf{0.218} & --- & FAIL (4L $\prod\sigma_l{=}71.0$) \\
+T22 & WA ($D{=}320, 3\text{L}$, $\sigma\!\in\![0.22,0.46]$) & 1,280 & \textbf{11.30} & 80.4\% & \textbf{75.0\%} & \textbf{0.059} & \textbf{0.194} & \textbf{85.6\%} & G1 PASS / G2 Gap $+0.122$ \\
+\rowcolor{rowtint}
+\textbf{T27/28} & \textbf{WA ($D{=}384, 3\text{L}$, Final)} & \textbf{1,792} & \textbf{11.87} & \textbf{82.8\% (90.4)} & \textbf{75.0\%} & \textbf{0.079} & \textbf{0.170} & \textbf{79.4\%} & \textbf{ALL GATES 1--5 PASS} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\paragraph{2. Spatial Anchor Routing and Support Bounds (Tries~12--14, 20).}
+Three clean negative results pinned down the exact geometry of $g_m(x)$:
+(i)~Unbounded $\sigma \in [0.14, 0.85]$ at full base LR (Try~12) allowed lower anchors to stretch across the seat plane, exploding locality leak to $0.3054$ (violating \cref{thm:locality});
+(ii)~Clamping too tightly to $\sigma \in [0.16, 0.36]$ (Tries~13--19) fixed leak ($0.025$--$0.036$) but created spatial dead-zones between octants ($\max_m g_m$ dropped to $p_{10}{=}0.31, \min{=}0.057$), causing $0/7$ consecutive runs to clear Noise15 1-Comp;
+(iii)~Replacing unnormalized Gaussians with partition-of-unity \textbf{Softmax routing} ($\sum_m g_m(x){=}1$, Try~14) forced distant anchors to stay active off-surface, spiking leak to $0.1851$ and shattering meshes ($3.81$ mean components, $-3.5$~pts F@1\%).
+Restoring unnormalized Gaussians with bounded smooth overlap $\sigma \in [0.22, 0.46]$ and slow anchor LR ($2{\times}10^{-4}$) simultaneously eliminated dead-zones and kept leak $< 0.08$.
+
+\paragraph{3. Depth vs.\ Width and Residual Raw-Sine Skip Falsification (Tries~15--19).}
+Adding residual skip connections $h \leftarrow \gamma h + \mathrm{SiLU}(\cdot)$ across layers (Tries~15--17, $\gamma \in \{0.25, 0.35, 0.707\}$) boosted clean F@1\% ($80.8$--$82.5\%$) but leaked layer-0 sinusoidal ripples directly to the output head, dropping Noise15 1-Comp to $56.2$--$62.5\%$. Removing the skip in a 4-layer network (Try~18) halved clean components ($3.56 \to 1.81$) but doubled the spectral Lipschitz product $\prod_{l=0}^{L-1} \sigma_{\max}(W_{\mathrm{base}}^{(l)})$ to \textbf{71.0} (vs.\ $31.2$ for 3 layers), amplifying $+15\%$ weight noise and collapsing Noise15 1-Comp to $43.8\%$. Scaling \emph{width} instead of \emph{depth} ($D{=}256 \to 320 \to 384$ at $L{=}3$ non-residual) kept $\prod \sigma_l = 31.2$ while unlocking $+4.0$~pts F@1\%.
+
+\paragraph{4. Output Gain Balancing, QR Initialization, and Interior Margin Pareto Curve.}
+\begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{Gain Balancing (Try~2 $\to$ Try~3):} Unscaled $\Delta w_{\mathrm{out}}/\Delta b_{\mathrm{out}}$ suffered $10{\times}$ larger relative noise sensitivity; scaling output modulation by $0.10{\times}$ and input by $0.20{\times}$ jumped Noise15 1-Comp by $+31.3$~pts ($37.5\% \to 68.8\%$).
+    \item \textbf{Unit-Column QR Init (Try~8 $\to$ Try~9):} Initializing $Q_{\mathrm{glob}}$ with column norm $4.67$ attenuated scale-invariant QR angular steps by $4.7{\times}$; unit-column initialization ($1/\sqrt{\mathrm{rows}}$) plus dedicated \texttt{lr\_frames} jumped clean F@1\% by $+4.7$~pts ($74.9\% \to 79.6\%$).
+    \item \textbf{Interior Bloat vs.\ Thin-Wall Pinholes (Tries~14, 18--27):} An uncontrolled $10.0{\times}$ one-sided interior penalty ($w_a{=}4.0 \times w_f{=}2.5$) bloated surfaces outward by $\approx 4.5$~pts F@1\%, whereas slashing it to $1.8 \times 1.3$ punched thin-wall pinholes under noise (Try~18). Aggressive symmetric sign-margin hinges with nonzero target offset ($\pm 0.003$ at $\lvert s \rvert{=}0.001$, Try~20) induced Gibbs step discontinuities spawning 8-triangle single-voxel octahedra. Calibrating zero-surface anchor weight ($\lambda_z{=}5.2$) alongside $w_a{=}3.6, w_f{=}2.1, \lambda_e{=}0.44, \lambda_r{=}2.1{\times}10^{-2}$ (Try~27) achieved both $87.5\%$ clean 1-Comp, $75.0\%$ Noise15 1-Comp, and $90.38\%$ symmetric F@1\%.
+\end{itemize}
+
+\paragraph{5. Critical Engineering Bugs Caught by Gate Audits.}
+Three subtle, high-impact bugs caught during auditing underscore the value of formal invariants and unit checks: (i)~FP16 raw Fisher accumulation underflowed $60.7\%$ of entries in v2.0 (fixed by strict FP32 accumulation + $\sigma_\alpha^2$ Jacobian scaling); (ii)~independent batched \texttt{torch.randn} calls inside \texttt{sample\_ode\_v4} vs.\ monolithic \texttt{randn((N,T,C))} would have mismatched Reflow-2 $(z_0, z_1)$ pairs under CUDA Philox RNG (fixed via \texttt{return\_z0=True}, enabling Loss $= 0.0043$ and NFE=2/4 gains); and (iii)~asymmetric 8k-vs-16k point sampling in \texttt{cd\_f1\_pair} masked $5.62$~pts of true F@1\% recall until diagnosed via GT density audits.

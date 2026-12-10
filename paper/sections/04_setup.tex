@@ -1,0 +1,45 @@
+% ==============================================================================
+% SECTION 4: EXPERIMENTAL SETUP, DATASETS & CONTRACT-GATED PROTOCOL
+% ==============================================================================
+\section{Experimental Setup and Contract-Gated Protocol}
+\label{sec:setup}
+
+\paragraph{Datasets and Caption Alignment.}
+All experiments use the official \texttt{EPFL-IVRL/ShapeNetSDF} dataset~\cite{yang2026wsr,chang2015shapenet}, which provides exact watertight manifold SDF supervision in $[-1, 1]^3$ with $262{,}144$ points per shape across three sets: exact on-surface points (\texttt{groundtruth}), noisy near-surface SDF samples (\texttt{surface}, $\sigma \approx 0.02$), and free-space uniform SDF samples (\texttt{uniform}). On \textbf{Chairs} (primary benchmark), we use the full official split of \textbf{5,422 training} and \textbf{677 unseen validation} chairs (cached into 64 train and 8 val FP16 shards of $16{,}384$ GT / $16{,}384$ surface / $8{,}192$ uniform points via zero-copy PyArrow flattening). Natural-language captions are joined 1-to-1 by exact ShapeNet MD5 hash against \texttt{tiange/Cap3D}~\cite{luo2023cap3d} (100\% verified match) and encoded with OpenCLIP \texttt{ViT-B-32} (\texttt{laion2b\_s34b\_b79k})~\cite{cherti2023openclip} and 72-token \texttt{google/flan-t5-base}~\cite{chung2024flant5}. For zero-tuning multi-category generalization (\textbf{Gate~5}), we stream \textbf{Airplanes} and \textbf{Tables} directly from \texttt{EPFL-IVRL/ShapeNetSDF} ($320$ train + $16$ unseen val shapes each, zero hyperparameter changes).
+
+\paragraph{Evaluation Metrics and Symmetric Surface Sampling Fix.}
+We extract zero-level meshes via Marching Cubes~\cite{lorensen1987marching} at $128^3$ (or $112^3$ for 128-shape sampler sweeps) over $[-1.02, 1.02]^3$ and render every qualitative figure with a pure-NumPy/Pillow anti-aliased solid-triangle 3-point studio shader (eliminating speckled point-splat previews).
+\begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{Reconstruction Fidelity:} Unit-cube Chamfer distance ($\mathrm{uCD}_2$, coordinate scale $2.0$) and F-Score at $1\%$ threshold ($\mathrm{F@1\%}$~\cite{tatarchenko2019singleview}), plus 3D surface IoU and exact surface Eikonal MAE $\E[\lvert \norm{\nabla_x f(x)}_2 - 1 \rvert]$. \emph{Methodological Audit:} During Tries~1--27, our evaluation script inadvertently capped predicted mesh samples at $8{,}192$ points against $16{,}384$ \texttt{ShapeNetSDF} GT points, creating a $-5.62$~pt downward recall sparsity bias ($84.81\%$ at 8k vs.\ $90.43\%$ at symmetric 16k and $91.79\%$ at 32k; even v3's 7,441-D baseline dropped from $89.9\%$ to $84.95\%$ under the 8k cap). Fixing \texttt{cd\_f1\_pair} to symmetric $16{,}384$-vs-$16{,}384$ sampling restores exact ShapeNet F-Score parity; we transparently report \emph{both} 8k-parity ablation trajectories and symmetric 16k final scores.
+    \item \textbf{Distributional \& Topological Quality:} Pairwise Chamfer MMD ($\times 10^3$), Coverage (COV), 1-Nearest Neighbor Accuracy (1-NNA, ideal $50\%$)~\cite{yang2019pointflow}, $28^3$ Voxel JSD~\cite{achlioptas2018learning}, single-connected-component rate (1-Comp\%), mean component count, and a composite quality score balancing 1-NNA, COV, 1-Comp, and Eikonal fidelity.
+    \item \textbf{Semantic Alignment, Novelty, and Gauge Structure:} Dining-vs-swivel cosine cluster gap and leave-one-out 1-NN archetype accuracy (Gate~2); 677-way zero-shot CLIP ridge retrieval (Gate~3); 12-archetype \textbf{Hero-48} OpenCLIP R@1/R@3, intra-prompt cosine diversity (\texttt{IntraCos}), and nearest-neighbor standardized latent distance to training chairs (\texttt{TrainNN}) (Gate~4); plus effective rank~\cite{roy2007effective}.
+\end{itemize}
+
+\paragraph{Zero-Backtrack Contract-Gated Verification (Gates~0--5).}
+A core lesson of our v0--v3 postmortem is that scaling a noisy Phase~1 base frame or collapsed Stage~3 VAE wastes hours of downstream DiT training. We therefore enforce six sequential, automated gates (\cref{tab:gates}): Phase~$k{+}1$ is strictly blocked until Gate~$k$ passes \emph{both} its JSON numerical contracts and manual visual inspection of rendered solid-triangle meshes, with every pass and failure permanently logged. All final \methodv{} runs were executed on a single \textbf{NVIDIA L4 (24~GB VRAM, BF16)} GPU via Google Colab CLI (total end-to-end budget for final Gate~1--5 verification: $\approx 10.5$~GPU hours).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Zero-Backtrack Contract-Gated Verification Protocol (Gates~0--5).} Every downstream phase is locked until the preceding gate passes both quantitative invariants and shaded visual audit.}
+\label{tab:gates}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Gate} & \textbf{Hard Quantitative Contracts} & \textbf{Final Verified Status} \\
+\midrule
+\textbf{G0} & Shaded mesh yardstick on v3 panel & \textbf{PASS} (v3 S3: 50.7\%) \\
+\textbf{G1} & $\max\fnorm{W_{\mathrm{base}}}\!\le\!13.0$; Noise15 1C $\ge\!70\%$; & \textbf{PASS} (11.87; 75.0\%; \\
+            & Leak $\le\!0.12$ ($<\!0.10$); MidEik $\le\!0.24$ ($<\!0.22$) & 0.0785; 0.1695) \\
+\textbf{G2} & P2 F@1\% $\ge\!85\%$; SVD-512D F@1\% $\ge\!70\%$; & \textbf{PASS} (90.38\%; 80.78\%; \\
+            & ValVar $\ge\!72\%$; Cluster Gap $\ge\!+0.10$ & 79.37\%; $+0.1136$, 96.5\% 1NN) \\
+\textbf{G3} & S3 Val16 F@1\% $\ge\!75\%$; Val IoU $\ge\!80\%$; & \textbf{PASS} (85.59\%; 87.82\%; \\
+            & $+15\%$ z-Noise 1C $\ge\!65\%$ & 75.0\%; 90.4\% Tr-SVD) \\
+\textbf{G4} & Overfit-64; 3-Seed $N{=}256$; Reflow-2; & \textbf{PASS} (1-NNA 56.7\%; \\
+            & Editing; Hero-48; 4-Arm Gauge Proof & RF2 2.2ms; 2--3.3$\times$ vs LoRA) \\
+\textbf{G5} & Zero-tuning Airplanes \& Tables & \textbf{PASS} (91.78\% / 81.00\%) \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

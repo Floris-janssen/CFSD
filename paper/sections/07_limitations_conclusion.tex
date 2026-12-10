@@ -1,0 +1,37 @@
+% ==============================================================================
+% SECTION 7: LIMITATIONS, FAILURE MODES, BROADER IMPACT & CONCLUSION
+% ==============================================================================
+\section{Limitations, Failure Modes, and Broader Impact}
+\label{sec:limitations}
+
+In keeping with our zero-cherry-picking methodology, we explicitly document the remaining weaknesses and failure modes of \methodv{} alongside concrete paths to address each:
+
+\begin{enumerate}[leftmargin=1.2em, itemsep=2.5pt, topsep=2pt]
+    \item \textbf{Fine-Grained Text Adherence and Rare Thin-Strut Prompts (Hero-48).}
+    Although Stage~4B's dual OpenCLIP + 8-query Perceiver-T5 conditioner yields positive conditional validation gain ($+0.0230$, $1.5001 \to 1.4782$) and $3.75{\times}$ above-chance OpenCLIP retrieval (\texttt{R@1} $= 31.25\%$, \texttt{R@3} $= 64.58\%$), our Hero-48 stretch targets ($\text{R@1} \ge 42\%$, $1\text{-Comp} \ge 58\%$) were \emph{not} met ($1\text{-Comp} = 41.7\%$ across the 48 archetype prompts). Visually (\cref{fig:hero48}), common archetypes (dining chairs, armchairs, lounge chairs, 5-star swivels, sofas, pedestals) synthesize cleanly, whereas out-of-distribution thin-strut archetypes (\emph{folding chair}, \emph{tall bar stool}, \emph{cantilever tubular chair}) occasionally fragment into disconnected struts or drift toward nearby chair silhouettes. Two factors explain this gap: (i)~ShapeNet Chairs~\cite{chang2015shapenet} contains only $5{,}422$ training shapes with heavily skewed archetype frequency and noisy automated Cap3D captions~\cite{luo2023cap3d}; and (ii)~the conditional validation loss plateaued early around step $4{,}000$, suggesting that stronger classifier-free dropout schedules, multi-view rendered CLIP conditioning, or larger cross-category training corpora (e.g., Objaverse~\cite{deitke2023objaverse}) are required for sharper fine-grained prompt adherence.
+
+    \item \textbf{Boundary Seam Specks in Raw Spatial Anchor Swapping.}
+    As demonstrated in \cref{fig:editing}a, copying lower-hemisphere anchor codes $\alpha^{(m)}$ between two unseen chairs transfers legs and bases cleanly with zero training or optimization, preserving upper backrests identically. However, under \emph{strict uncleaned} connected-component counting, raw swapped meshes record $0\%$ single-component rate because the discontinuous jump between source and donor anchor codes at the seat transition plane can spawn microscopic ($<50$-face) seam dust specks near the Gaussian overlap boundary. While visually imperceptible in shaded renders, strictly topological downstream CAD pipelines would benefit from either a 10-step local Eikonal smoothing pass restricted to the seam slab or a lightweight boundary-blending mask.
+
+    \item \textbf{Table Pilot Gap Relative to Airplanes Under Small $N{=}320$.}
+    Under Gate~5's zero-tuning $320$-shape pilot, Airplanes immediately surpassed Chairs in unseen Phase~2 fidelity ($91.78\%$ vs.\ $90.38\%$ F@1\%, $87.5\%$ 1-Comp), whereas Tables achieved a lower $81.00\%$ F@1\% ($81.2\%$ 1-Comp, $63.91\%$ zero-VAE SVD-256D F@1\%). Inspection of \cref{fig:multicat}b reveals that ShapeNet Tables span far wider extreme aspect ratios and thin parallel horizontal shelves (multi-tier coffee tables, drafting desks, long narrow consoles) than $320$ training shapes and $6{,}000$ Phase~1 steps can populate inside a $1{,}792$-D atom dictionary; scaling Table training to full category size ($\sim 6{,}000$ shapes, $12{,}000$ steps) is a straightforward remedy.
+
+    \item \textbf{Per-Shape Phase~2 Fitting Latency.}
+    Extracting canonical codes $\alpha_i$ via 2,000 steps of batched Adam optimization takes $\approx 4.7$~s/shape on a single NVIDIA L4 GPU ($\sim 7$~h for the full $6{,}099$-chair corpus, amortized once offline). While this offline cost is modest for dataset preparation, real-time encoding of novel user-provided meshes for interactive editing would benefit from an amortized feed-forward meta-encoder (e.g., a PointNet++ / VecSet hypernetwork predicting $\hat{\alpha}_0$ followed by 100 refinement steps).
+
+    \item \textbf{Single-Category DiT Scaling and Textured Generation.}
+    Our full end-to-end Stage~3 + Stage~4 DiT + Reflow-2 pipeline was trained on ShapeNet Chairs, while Airplanes and Tables were validated through Gate~5 (Phase~1, Phase~2, midpoint convexity, and zero-VAE Fisher-SVD compression). Scaling a unified multi-category Stage~3/4 Spectral DiT across all ShapeNet/Objaverse categories and extending the weight-atom output head to joint SDF + PBR appearance fields (albedo, roughness, metallic) remain exciting directions for future work.
+\end{enumerate}
+
+\paragraph{Broader Impact and Reproducibility.}
+\methodv{} focuses exclusively on geometric CAD-style 3D object modeling (furniture and aircraft from public academic benchmarks) and poses minimal direct dual-use risk, though any fast 3D generative pipeline lowers barriers for synthetic asset creation in gaming, robotics simulation, and digital twin design. Because our entire framework trains on a single consumer/cloud L4 GPU ($\sim 10.5$~GPU-hours end-to-end) rather than multi-node H100 clusters, it democratizes weight-space 3D generative research. All code, configurations, Lean~4 proofs, and our complete 28-try pass/fail ledger are publicly released.
+
+% ==============================================================================
+% CONCLUSION
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced \textbf{Canonical Frame Spectral Diffusion (\methodv{})}, a mathematically grounded, formally verified framework for generating continuous 3D Signed Distance Functions directly in neural weight space. By uniting three mutually reinforcing pillars---(1)~a \emph{Spatially-Localized Frobenius-Isometric Weight-Atom Canonical Frame} that eliminates all $S_D$ permutation and $GL(r)$ bilinear gauge freedom while breaking global Fourier cross-talk; (2)~a \emph{Semi-Whitened Fisher-Riemannian Spectral Skip VAE} built on exact FP32 Rademacher Gauss-Newton diagonal Fisher geometry; and (3)~a \emph{1D Spectral Flow Matching DiT with 2-Rectified Flow Distillation}---\methodv{} resolves the severe Stage~3 compression collapse that crippled prior weight-space SDF generators.
+
+Backed by five machine-checked Lean~4 theorems (zero \texttt{sorry}s) and an unbroken 28-iteration contract-gated experimental ledger, \methodv{} delivers $+28.1$~pts higher unseen 512-D Fisher-SVD variance ($79.37\%$), $+34.9$~pts higher Stage~3 unseen F@1\% ($85.59\%$, $87.82\%$ IoU), $2.0{\times}$ lower SDF error and $2.8$--$3.3{\times}$ lower midpoint Eikonal distortion than bilinear LoRA and CVPR~2026 \texttt{mLoRA-Asym}, real-time 2--4 step 3D SDF generation in $2.22$--$4.90$~ms/shape ($61.7$--$63.3\%$ single-component, $51.2$--$52.0\%$ 1-NNA), zero-shot spatial and spectral part editing, and zero-tuning transfer to Airplanes ($91.78\%$ F@1\%) and Tables ($81.00\%$ F@1\%). More broadly, our work demonstrates that neural weight space is not inherently hostile to compression or diffusion---once gauge freedom, global cross-talk, and metric mismatch are removed by construction, neural weights form a smooth, convex, spectrally structured manifold rivaling explicit 3D representations.
