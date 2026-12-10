@@ -34,7 +34,7 @@ from cfsd.metrics import cd_f1_pair
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.trainers.phase1_trainer import train_phase1_v4
 from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
-from cfsd.rebuttal.prepare_hf_dataset import prepare_category
+from cfsd.rebuttal.prepare_hf_dataset import cache_category_splits
 from cfsd.rebuttal.w1_full_eval_and_latency import extract_mesh_narrowband
 from cfsd.rebuttal.multiview_render import save_10view_audit_sheet
 from cfsd.option_a.kt1_cifar10_2d import WeightAtom2DINR, make_2d_grid, compute_psnr, train_phase1_2d, fit_phase2_2d
@@ -64,7 +64,7 @@ def run_5class_shapenet_3d(data_root: str, work_dir: str, vis_dir: str, cfg: dic
         idx_p = os.path.join(cat_dir, "dataset_index.json")
         if not os.path.exists(idx_p):
             print(f"  [KT-5A] Bootstrapping ShapeNetSDF category '{cls}'...", flush=True)
-            prepare_category(cls, cat_dir, max_train=n_tr_per_cls, max_val=n_te_per_cls, max_test=n_te_per_cls)
+            cache_category_splits(cls, os.path.dirname(data_root), max_train=n_tr_per_cls, max_val=n_te_per_cls, max_test=n_te_per_cls)
         idx_d = json.load(open(idx_p))
 
         def _grab(split, need):
