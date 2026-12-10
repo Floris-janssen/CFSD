@@ -1,0 +1,137 @@
+% ==============================================================================
+% APPENDIX
+% ==============================================================================
+\section{Hyperparameter and Architecture Specification}
+\label{app:hyperparams}
+
+\Cref{tab:app_hyperparams} lists all hyperparameters of our final configuration (\texttt{configs/v4\_default.yaml}) alongside single-L4 wall-clock runtimes.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Complete Hyperparameter Specification and Single-L4 (24\,GB, BF16) Runtime Breakdown.}}
+\label{tab:app_hyperparams}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l@{}}
+\toprule
+\textbf{Stage} & \textbf{Hyperparameters} & \textbf{Single-L4 Time} \\
+\midrule
+\textbf{Phase 1: Base INR \& Frame} (1,792-D weight atoms) & $D{=}384$, $L{=}3$ non-residual SiLU; $r_{\mathrm{in}}{=}32$, $r_g{=}40$, $M{=}8$ anchors ($r_l{=}20$); $K_0{=}512, K_{\mathrm{loc}}{=}160$; $\omega_{\mathrm{glob}}\!\in\![2.0,5.5]$, $\omega_{\mathrm{loc}}\!\in\![5.0,11.5]$; $\sigma_m\!\in\![0.22,0.46]$; $B{=}32$, 12k steps on 1,024 chairs; $\mathrm{lr}_{\mathrm{base}}{=}1.5{\times}10^{-3}$, $\mathrm{lr}_{\mathrm{frames}}{=}5{\times}10^{-3}$, $\mathrm{lr}_{\mathrm{codes}}{=}10^{-2}$, $\mathrm{lr}_{\mathrm{anc}}{=}2{\times}10^{-4}$, $\mathrm{wd}_{\mathrm{base}}{=}0.10$; $\lambda_e{=}0.40, w_a{=}2.8, \lambda_{\mathrm{sign}}{=}1.0$; unit-col QR init; $0.20{\times}$ input / $0.10{\times}$ output gain. & 23.7\,min \\
+\midrule
+\textbf{Phase 2: MAP Fit \& FP32 GN} & 2,000 Adam steps/shard ($B{=}85$, $\mathrm{lr}{=}2{\times}10^{-2}$); $\lambda_z{=}5.2, w_a{=}3.6, w_f{=}2.1, \lambda_{\mathrm{sign}}{=}0.0, \lambda_e{=}0.44$ (96 near-surf + 64 off-surf tet FD), $\lambda_r{=}2.1{\times}10^{-2}$; Rademacher GN sensitivity: $K{=}8$ probes, $M_p{=}512$ pts, FP32, $\sigma_\alpha^2$ Jacobian scaled, clip $[0.2, 10.0]$. & 6.7\,min / 85 ch ($\sim$7.0\,h for 6,099) \\
+\midrule
+\textbf{Stage 2: Spectral Skip VAE} & $z \in \R^{512}$ ($16{\times}32$ ordered tokens), MLP hidden 768, semi-whitening $p{=}0.50$; 90 epochs, $B{=}64$, $\beta_{\mathrm{KL}}{=}10^{-4}$, input noise $0.02$, $w_{\mathrm{asym}}{=}0.20$; $\mathrm{lr}_{\mathrm{lin}}{=}1.2{\times}10^{-4}$, $\mathrm{lr}_{\mathrm{res}}{=}4.0{\times}10^{-4}$; cosine schedule; EMA $0.999$. & 19.1\,min (12.7\,s/ep) \\
+\midrule
+\textbf{Stage 3: 1D DiT \& Reflow-2} & $16{\times}32$ tokens, $H{=}384$, 10 layers, 6 heads ($\approx 20\text{M}$ params), energy $\gamma{=}0.35$; $B{=}128$; 18k uncond steps (+ 14k cond in App.~\ref{app:text_ext}); Reflow-2 on 2,048 matched $(z_0, z_1)$ pairs (3.5k steps); Heun 60-step (78.1\,ms) / Reflow-2 NFE=2--4 (2.22--4.90\,ms latent only), taper $\tau{=}0.10$. & 71.2\,min (full suite) \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+% ==============================================================================
+% APPENDIX B: COMPLETE 28-RUN CHRONOLOGICAL ABLATION LEDGER
+% ==============================================================================
+\section{Complete 28-Run Chronological Ablation Ledger}
+\label{app:ledger}
+
+\Cref{tab:full_ledger} records all 28 iterative runs conducted during architecture selection on \texttt{ShapeNetSDF} Chairs, including every negative result and diagnosed failure mode. Runs~1--27 report uniform 8k-point F@1\% parity on the $N{=}16$ validation panel; Run~28 applies the symmetric 16k-point F-score fix across $N{=}170$ unseen chairs.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Complete 28-Run Chronological Ablation Log (NVIDIA T4 for Runs~1--5; NVIDIA L4 for Runs~6--28).} All passing and failing configurations are retained for reproducibility.}
+\label{tab:full_ledger}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+\textbf{Run} & \textbf{Dim} & $\max\fnorm{W}$ & \textbf{Clean F@1\%} & \textbf{Noise15 1C} & \textbf{MidEik / Leak} & \textbf{Intervention \& Empirical Diagnosis} \\
+\midrule
+1 & 5,929 & 11.36 & 75.38\% & 56.2\% & 0.303 / 0.090 & Local dense, $\omega_{\mathrm{loc}}\!\le\!16$, weak surf-only Eikonal: off-surf ripples \\
+2 & 5,929 & 13.26 & 75.75\% & 37.5\% & 0.277 / 0.013 & $\omega\!\le\!12$ + isotropic code noise ($0.05$): unscaled $\Delta w_{\mathrm{out}}$ over-perturbed \\
+3 & 5,929 & 13.20 & 78.88\% & 68.8\% & 0.240 / 0.073 & $0.10{\times}$ output gain balancing (+31.3\,pt Noise15 1C); weak base WD \\
+4 & 5,929 & 9.62 & 78.15\% & 75.0\% & 0.251 / 0.077 & $\mathrm{wd}_{\mathrm{base}}{=}0.10$ + $0.20{\times}$ input gain; P2 Eikonal lacked off-surf pts \\
+5 & 5,929 & 10.41 & 78.58\% & 81.2\% & 0.225 / 0.092 & Mixed surf+off-surf tet Eikonal; 512-D SVD ValVar capped at 62.7\% \\
+6 & 2,897 & 10.94 & 76.96\% & 56.2\% & 0.241 / 0.015 & Compact dense ($r_g{=}16, 8{\times}8$): ValVar $\uparrow 71.1\%$, starved local rank $r_l$ \\
+7 & 1,921 & 12.10 & 69.34\% & 37.5\% & 0.266 / 0.013 & Pure diagonal (\texttt{svd\_diag}): $-9.2$\,pt F@1\%, 7.31 mean components \\
+8 & 1,024 & 10.48 & 74.86\% & 68.8\% & 0.186 / 0.051 & First weight-atoms ($0.0$ block iso err); QR init col norm 4.67 slowed steps \\
+9 & 1,024 & 10.74 & 79.56\% & 68.8\% & 0.201 / 0.086 & Unit-col QR init + $\mathrm{lr}_{\mathrm{frames}}$ (+4.7\,pt F@1\%); faint $\omega{=}12$ striping \\
+10 & 1,024 & 11.12 & 78.90\% & 75.0\% & 0.192 / 0.021 & $\omega_{\mathrm{loc}}\!\le\!10.5$: 512-D ValVar 89.4\%, zero-VAE SVD 73.8\%, P2 78.4\% \\
+11 & 1,024 & 12.32 & 78.53\% & 75.0\% & 0.216 / 0.100 & 1,024-chair P1 + global-first prior: ValVar 88.8\%, cluster gap $+0.108$ \\
+12 & 1,280 & 10.97 & 79.73\% & 75.0\% & 0.214 / 0.305 & Scaled $r_g{=}28, 8{\times}14$; unbounded anchor $\sigma\!\le\!0.85$ leaked across parts \\
+13 & 1,280 & 9.72 & 78.11\% & 68.8\% & 0.207 / 0.036 & Tight $\sigma\!\in\![0.16,0.36]$ fixed leak ($8.5{\times}$) but created octant dead-zones \\
+14 & 1,280 & 11.22 & 76.19\% & 62.5\% & 0.225 / 0.185 & Softmax routing broke off-surf decay (3.81 comps); identified $10{\times}$ bloat \\
+15 & 1,024 & 14.27 & 82.45\% & 56.2\% & 0.225 / 0.037 & Anti-bloat ($1.5{\times}/1.2{\times}$) + 0.707 skip: $W_{\mathrm{base}}$ blowup \& sine ripples \\
+16 & 1,024 & 8.83 & 80.03\% & 62.5\% & 0.214 / 0.028 & Damped 0.25 skip + $\mathrm{wd}_{\mathrm{base}}{=}0.16$: sine-skip ripples persisted \\
+17 & 1,024 & 10.56 & 80.82\% & 62.5\% & 0.197 / 0.025 & 4 layers + 0.35 skip: confirmed raw-sine skip induces ripples (3.56 comps) \\
+18 & 1,024 & 11.85 & 80.33\% & 43.8\% & 0.218 / 0.025 & 4 layers non-res: halved clean comps, but $\prod\sigma_l{=}71.0$ amplified noise \\
+19 & 1,280 & 11.86 & 81.52\% & 50.0\% & 0.224 / 0.031 & 3L wider $D{=}320$: $<50$-face micro-specks depressed raw 1C (big50: 81.2\%) \\
+20 & 1,280 & 11.30 & 83.07\% & 50.0\% & 0.220 / 0.065 & Smooth $\sigma\!\in\![0.22,0.46]$; sign hinge $=6$ spawned 8-face single-voxel dots \\
+21 & 1,280 & 11.30 & 81.58\% & 68.8\% & 0.201 / 0.064 & Calibrated P2 margin ($3.0/1.8/2.0$): 1 chair below 70\% Noise15 1C \\
+22 & 1,280 & 11.30 & 80.38\% & 75.0\% & 0.194 / 0.059 & $D{=}320, 1{,}280$-D: ValVar 85.6\%, SVD F@1\% 76.1\%, Gap $+0.122$, P2 82.5\% \\
+23 & 1,792 & 11.87 & 83.63\% & 56.2\% & 0.193 / 0.074 & 3L $D{=}384$, 1,792-D, $\prod\sigma_l{=}31.2$; P2 reg $10^{-2}$ too loose for Noise15 \\
+24 & 1,792 & 11.87 & 82.84\% & 68.8\% & 0.164 / 0.075 & Clean 1C 87.5\%, MidEik 0.164; slightly high P2 $\mathrm{lr}{=}2.1{\times}10^{-2}$ \\
+25 & 1,792 & 11.87 & 82.43\% & 75.0\% & 0.162 / 0.074 & ValVar 80.7\%, zero-VAE SVD 76.5\%, P2 Val64 84.48\% (8k parity) \\
+26 & 1,792 & 11.87 & 83.07\% & 68.8\% & 0.176 / 0.073 & Raised $\lambda_z{=}5.4$; reg $1.85{\times}10^{-2}$ slightly loose for Noise15 1C \\
+27 & 1,792 & 11.87 & 82.80\% & 75.0\% & 0.170 / 0.079 & Calibrated $\lambda_z{=}5.2, \lambda_r{=}2.1{\times}10^{-2}$: 1-NN 96.49\%, P2 Val64 84.85\% (8k) \\
+\rowcolor{rowtint}
+\textbf{28} & \textbf{1,792} & \textbf{11.87} & \textbf{90.38\%} & \textbf{75.0\%} & \textbf{0.170 / 0.079} & \textbf{Symmetric 16k fix ($N{=}170$):} P2 90.38\%, SVD 80.78\%, ValVar 79.37\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+% ==============================================================================
+% APPENDIX C: PRELIMINARY TEXT-CONDITIONED EXTENSION & FAILURE ANALYSIS
+% ==============================================================================
+\section{Preliminary Text-Conditioned Extension and Failure Analysis}
+\label{app:text_ext}
+
+As an exploratory extension beyond the core unconditional low-resource study, we warm-started the 10-layer 1D DiT from its unconditional checkpoint (18k steps, validation velocity loss $1.5001$) and fine-tuned for 14k conditional steps using automated ShapeNet captions from \texttt{tiange/Cap3D}~\cite{luo2023cap3d}, injecting pooled OpenCLIP \texttt{ViT-B-32}~\cite{cherti2023openclip} via adaLN-Zero and compressing 72-token \texttt{google/flan-t5-base}~\cite{chung2024flant5} sequences into 8 learnable queries via a Perceiver Resampler~\cite{jaegle2021perceiver}, alongside an auxiliary coarse-token CLIP alignment loss ($\lambda_{\mathrm{sem}}{=}0.05$~\cite{yao2025vavae}) in the Stage~2 VAE.
+
+On the 677 unseen validation chairs, the auxiliary coarse-token CLIP ridge probe achieved 5.47\% R@1 (37$\times$ chance) and 13.44\% R@3 (cosine $0.2605$), and conditional DiT validation velocity loss improved modestly from $1.5001$ to $1.4782$ ($+0.0230$ gain, plateauing around step 4,000). However, evaluating 48 generated shapes across 12 diverse chair archetype prompts (4 seeds $\times$ 12 prompts: dining, 5-star swivel, armchair, bar stool, rocking, folding, lounge, cantilever, sofa, bench, pedestal, wingback; \cref{fig:app_hero48}) exposed substantial weaknesses: OpenCLIP retrieval reached only \textbf{31.25\% R@1} (64.58\% R@3; intra-prompt cosine $0.0492$; mean standardized latent distance to nearest training chair $20.14$, min $10.47$), and single-component rate dropped to \textbf{41.7\%}. While common archetypes (dining chairs, armchairs, sofas, benches) synthesize recognizably, rare thin-strut prompts (swivel bases, bar stools, folding frames, cantilevers, pedestals) frequently fragment or collapse into blobby approximations. Addressing fine-grained text adherence likely requires larger multi-view captioned corpora (e.g., Objaverse~\cite{deitke2023objaverse}) and stronger conditional schedules beyond the single-category ShapeNet setting.
+
+% ==============================================================================
+% APPENDIX D: UNCURATED SHADED MESH GALLERIES
+% ==============================================================================
+\section{Uncurated Shaded Mesh Galleries}
+\label{app:galleries}
+
+Figures~\ref{fig:app_svd}--\ref{fig:app_hero48} show uncurated solid-triangle renders extracted directly from Marching Cubes without post-hoc smoothing or component filtering, explicitly preserving visible failure cases.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/gate2_svd_floor.png}
+    \caption{\textbf{Zero-VAE 512-D Sensitivity-Weighted SVD Projection Floor ($N{=}170$ unseen chairs, $128^3$ MC).} Phase~2 (left, 90.38\% F@1\%) vs.\ pure linear 512-D SVD (right, 80.78\% F@1\%, 0.123 EikMAE, no VAE training). Thin curved tubular frames ($\#0, \#2$) still exhibit minor fragmentation ($c{=}2$) prior to VAE nonlinear refinement.}
+    \label{fig:app_svd}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/gate3_noisy15.png}
+    \caption{\textbf{Stage~2 VAE Latent Noise Stress Test ($+15\%$ Gaussian noise in 512-D $z$, $N{=}16$ panel).} 75.0\% of unseen chairs remain single-component (mean 1.75 components, 68.19\% F@1\%); complex tubular frame $\#0$ degrades under perturbation ($c{=}5 \to c{=}7$).}
+    \label{fig:app_noisy}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/gate4_pure_vc.png}
+        \caption{\textbf{60-Step Heun Teacher ($N{=}128, 112^3$ MC):} 48.44\% 1-NNA, 58.59\% 1-Comp, 0.0249 $\mathrm{JSD}_{28}$. Note fragmented sample $\#02$ ($c{=}30$) and backrest holes ($\#01, \#15$).}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[b]{0.49\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{figures/gate4_reflow2_nfe4.png}
+        \caption{\textbf{2-Rectified Flow NFE=4 (4.90\,ms latent):} 51.95\% 1-NNA, 63.28\% 1-Comp, 0.0278 $\mathrm{JSD}_{28}$. Heals several backrest holes while $\#02$ ($c{=}11$) and low-frequency surface smoothing remain visible.}
+    \end{subfigure}
+    \caption{\textbf{Uncurated Generated Chair Galleries ($112^3$ MC, first 16 seeds).} Both teacher and distilled student exhibit smooth, low-frequency surfaces and residual multi-component failures alongside coherent single-component chairs.}
+    \label{fig:app_gen}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figures/gate4_hero48.png}
+    \caption{\textbf{Preliminary Text-Conditioned Extension: 12-Archetype Audit (48 generated chairs, 2 shown per archetype).} Achieves 31.25\% OpenCLIP R@1, 64.58\% R@3, and 41.7\% single-component rate. Rare thin-strut prompts (bar stool, folding, cantilever, swivel, pedestal) frequently fragment or lose fine structure.}
+    \label{fig:app_hero48}
+\end{figure*}

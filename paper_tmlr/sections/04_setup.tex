@@ -1,0 +1,43 @@
+% ==============================================================================
+% SECTION 4: EXPERIMENTAL SETUP & EVALUATION PROTOCOL
+% ==============================================================================
+\section{Experimental Setup and Evaluation Protocol}
+\label{sec:setup}
+
+\paragraph{Datasets.}
+All experiments use the official \texttt{EPFL-IVRL/ShapeNetSDF} dataset~\cite{yang2026wsr,chang2015shapenet}, which provides exact watertight manifold SDF supervision in $[-1,1]^3$ across three point sets per shape: exact surface points (\texttt{groundtruth}), noisy near-surface SDF samples (\texttt{surface}, $\sigma \approx 0.02$), and free-space uniform SDF samples (\texttt{uniform}). Our primary benchmark uses \textbf{Chairs} (5,422 training and 677 unseen validation shapes, cached into FP16 shards of 16,384 GT, 16,384 surface, and 8,192 uniform points via zero-copy PyArrow flattening). For zero-tuning multi-category representation transfer, we stream \textbf{Airplanes} and \textbf{Tables} directly from \texttt{EPFL-IVRL/ShapeNetSDF} (320 training and 16 unseen validation shapes each, with identical hyperparameters).
+
+\paragraph{Evaluation Metrics and Symmetric Surface Sampling Audit.}
+Zero-level meshes are extracted via Marching Cubes~\cite{lorensen1987marching} over $[-1.02, 1.02]^3$ at $128^3$ resolution (or $112^3$ where explicitly noted for $N{=}128$ sampler sweeps) and rendered without post-hoc mesh smoothing or connected-component filtering. We report exclusively standard, well-defined metrics:
+\begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{Reconstruction Fidelity:} Unit-cube Chamfer distance ($\mathrm{uCD}_2$, coordinate scale $2.0$), F-Score at $1\%$ threshold ($\mathrm{F@1\%}$~\cite{tatarchenko2019singleview}), 3D surface IoU, exact surface Eikonal MAE $\E[\lvert\norm{\nabla_x f(x)}_2 - 1\rvert]$, single-connected-component rate (1-Comp\%), and mean component count.
+    \item \textbf{Methodological Audit (Asymmetric 8k vs.\ Symmetric 16k Sampling):} During our design-space ablation sweep, our F-score helper inadvertently capped predicted surface samples at 8,192 points against 16,384 GT points. This asymmetry introduced a consistent $-5.62$\,pt downward recall sparsity bias ($84.81\%$ at 8k vs.\ $90.43\%$ at symmetric 16k and $91.79\%$ at 32k on the same meshes; the 7,441-D global dense baseline likewise dropped from $89.9\%$ to $84.95\%$ under the 8k cap). Fixing evaluation to symmetric $16{,}384$-vs-$16{,}384$ sampling restores standard ShapeNet F-Score parity. Throughout \cref{sec:results}, we label every table explicitly as either uniform 8k-parity (for historical ablation comparability) or symmetric 16k.
+    \item \textbf{Distributional Generation Quality:} Minimum Matching Distance ($\mathrm{MMD}{\times}10^3$), Coverage (COV), 1-Nearest Neighbor Accuracy (1-NNA, where \textbf{50.0\% is ideal} and $\lvert\text{1-NNA}-50\rvert$ measures distributional error~\cite{yang2019pointflow}), $28^3$ Voxel Jensen-Shannon Divergence ($\mathrm{JSD}_{28}$~\cite{achlioptas2018learning}), 1-Comp\%, and surface Eikonal MAE.
+    \item \textbf{Representation Geometry:} Unseen sensitivity-weighted SVD variance explained, dining-vs-swivel cosine cluster gap, leave-one-out cosine 1-NN archetype accuracy, and spectral effective rank~\cite{roy2007effective}.
+\end{itemize}
+
+\paragraph{Hardware, Compute Budget, and VRAM Footprint.}
+All final Chair stages were trained and evaluated on a single \textbf{NVIDIA L4 (24\,GB VRAM, BF16)} GPU, totaling $\approx 10.5$ GPU-hours end-to-end (\cref{tab:compute_budget}).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Single-GPU Compute Budget and Memory Profile (NVIDIA L4, 24\,GB, BF16).} Peak VRAM measurements under both default and $<4$\,GB chunked configurations are marked for pre-submission profiling.}
+\label{tab:compute_budget}
+\scriptsize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Stage} & \textbf{Workload} & \textbf{Wall-Clock (L4)} & \textbf{Peak VRAM (GB)} \\
+\midrule
+Phase 1: Base Frame & 12k steps, 1,024 chairs ($D{=}384$) & 23.7\,min & \todo{TODO-1: Peak VRAM} \\
+Phase 2: MAP + GN & 6,099 chairs ($\sim$4.7\,s/chair, $B{=}85$) & $\sim$7.0\,h & \todo{TODO-1: Peak VRAM} \\
+Stage 2: 512-D VAE & 90 epochs (12.7\,s/epoch) & 19.1\,min & \todo{TODO-1: Peak VRAM} \\
+Stage 3: DiT + RF2 & Uncond + Reflow-2 + eval suite & 71.2\,min & \todo{TODO-1: Peak VRAM} \\
+Chunked Inference & DiT + VAE + $128^3$ SDF chunks & see \cref{tab:dit_gen} & \todo{TODO-1: <4GB VRAM} \\
+\midrule
+\textbf{Total End-to-End} & Full Chair pipeline (single L4) & \textbf{$\approx$10.5\,h} & --- \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}

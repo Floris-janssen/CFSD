@@ -1,0 +1,24 @@
+% ==============================================================================
+% SECTION 6: ENGINEERING LESSONS, FAILURE MODES & LIMITATIONS
+% ==============================================================================
+\section{Engineering Lessons, Failure Modes, and Limitations}
+\label{sec:limitations}
+
+\paragraph{Three High-Impact Silent Bugs Caught During Auditing.}
+Three implementation bugs encountered during development had larger quantitative effects than several architectural changes and may serve as practical checkpoints for neural-field practitioners:
+\begin{enumerate}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{FP16 Sensitivity Underflow:} Accumulating raw squared Rademacher gradients in FP16 underflowed 60.7\% of diagonal entries to zero before z-score Jacobian scaling ($\sigma_\alpha^2$), collapsing sensitivity weighting into noisy clipping. Strict FP32 accumulation reduced low-clamped entries to 15.8\% with zero underflow.
+    \item \textbf{CUDA Philox RNG Pairing Mismatch in 2-Rectified Flow:} Generating teacher samples via batched \texttt{torch.randn} calls inside the ODE sampler vs.\ regenerating $z_0$ via a monolithic \texttt{randn((N,T,C))} call with the same seed produced completely uncorrelated $(z_0, z_1)$ pairs under CUDA's Philox RNG. Returning the exact initial noise tensor directly from the ODE sampler (\texttt{return\_z0=True}) was required for 2-Rectified Flow loss to converge ($0.0043$).
+    \item \textbf{Asymmetric 8k-vs-16k Surface Sampling Bias:} Capping predicted mesh samples at 8,192 points against 16,384 GT points suppressed F@1\% recall by $-5.62$\,pts on identical meshes, underscoring the necessity of symmetric surface sampling density when comparing across papers.
+\end{enumerate}
+
+\paragraph{Remaining Failure Modes and Limitations.}
+Several material limitations remain in the current framework:
+\begin{enumerate}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
+    \item \textbf{Low-Pass Smoothing and Multi-Component Generation Rate:} Capping input sinusoidal frequencies at $\omega \le 11.5$ is critical for cross-instance compressibility, but inherently limits high-frequency sharpness, yielding somewhat smooth, low-frequency surfaces in uncurated generations (\cref{fig:app_gen}). On the 3-seed $N{=}256$ ($128^3$ MC) benchmark, single-component rate is 54.30\%, meaning 45.7\% of uncurated generated chairs still contain disconnected struts, backrest holes, or floating debris.
+    \item \textbf{Small Validation Panels and Tuning Exposure:} Several intermediate evaluations---including our current Stage~2 VAE score ($85.59\%$ F@1\%) and multi-category pilots---were measured on $N{=}16$ unseen shapes, and hyperparameters were iterated on this validation slice without a separate held-out test split. Full 677-chair evaluation (\todo{TODO-3}) and held-out test reporting are necessary to bound any tuning optimism.
+    \item \textbf{Seam Micro-Specks in Raw Spatial Anchor Swapping:} Direct anchor-slice swapping produces 0\% raw single-component rate ($c{=}2$--$5$) due to discontinuous code jumps across the Gaussian overlap boundary; a short local Eikonal smoothing pass restricted to the transition slab is needed for watertight CAD use.
+    \item \textbf{Table Aspect-Ratio Gap Under $N{=}320$:} Under the zero-tuning 320-shape pilot, Tables achieved lower Phase~2 F@1\% (81.00\% vs.\ 91.78\% for Airplanes) and exhibited SVD degradation on narrow pedestal tables (35.0--52.6\% F@1\% in \cref{fig:multicat}b), reflecting wider aspect-ratio variance under limited training size.
+    \item \textbf{Offline Phase~2 Fitting Latency and End-to-End Mesh Extraction:} Per-shape Phase~2 fitting requires $\approx 4.7$\,s/shape on an L4 GPU ($\sim 7$\,h offline for 6,099 chairs); interactive encoding of novel shapes would require an amortized feed-forward hypernetwork. Likewise, while 2-Rectified Flow generates latent codes in 2.22--4.90\,ms, dense $128^3$ INR evaluation and Marching Cubes remain the primary end-to-end inference bottleneck.
+    \item \textbf{Single-Category Generative Scope and Preliminary Text Conditioning:} Full VAE + DiT generative training was conducted only on Chairs; preliminary text-conditioned experiments (Flan-T5 + OpenCLIP, Appendix~\ref{app:text_ext}) achieved weak fine-grained adherence (31.25\% OpenCLIP R@1, 41.7\% 1-Comp) on rare thin-strut prompts and are left as an exploratory extension rather than a core capability.
+\end{enumerate}

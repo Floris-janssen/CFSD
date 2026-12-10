@@ -1,0 +1,95 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+% --- Page Geometry (3DV / TMLR Two-Column Submission Layout) ---
+\usepackage[top=0.88in, bottom=0.92in, left=0.68in, right=0.68in, columnsep=0.28in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{times}
+\usepackage{microtype}
+
+% --- Math ---
+\usepackage{amsmath,amssymb,amsfonts,mathtools}
+\usepackage{bm}
+
+% --- Tables & Figures ---
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+
+% --- Citations & Hyperlinks ---
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[pagebackref,breaklinks,colorlinks=true,citecolor=citeblue,linkcolor=linkblue,urlcolor=linkblue]{hyperref}
+\usepackage[capitalize,noabbrev]{cleveref}
+
+\definecolor{citeblue}{RGB}{24, 90, 166}
+\definecolor{linkblue}{RGB}{24, 90, 166}
+\definecolor{rowtint}{RGB}{239, 245, 252}
+\definecolor{todobg}{RGB}{255, 248, 225}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[sub]{font=footnotesize,labelfont=bf}
+
+% --- Notation Macros ---
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\N}{\mathcal{N}}
+\newcommand{\Lcal}{\mathcal{L}}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\fnorm}[1]{\left\lVert #1 \right\rVert_F}
+\newcommand{\inner}[2]{\left\langle #1, #2 \right\rangle}
+\newcommand{\todo}[1]{\colorbox{todobg}{\scriptsize\texttt{[#1]}}}
+
+\title{\vspace{-0.35in}\textbf{Resolving Compression Collapse in Spatially-Localized Weight-Space 3D Signed Distance Functions}}
+
+\author{
+  Floris Janssen\\
+  Independent 3D Generative Modeling Research\\
+  \texttt{https://github.com/Floris-janssen/CFSD}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+% ==============================================================================
+% ABSTRACT (200-250 words)
+% ==============================================================================
+\begin{abstract}
+Representing 3D Signed Distance Functions (SDFs) as compact vectors of neural network weights enables continuous, resolution-independent implicit geometry, yet global sinusoidal implicit neural representations (INRs) suffer severe compression collapse when projected into low-dimensional latent spaces suitable for generative modeling. We diagnose three coupled mechanisms behind this collapse: (i) global Fourier phase interference across layers, which decorrelates weight vectors of geometrically similar shapes; (ii) optimization nullspace and bilinear cross-term drift in unconstrained or LoRA-adapted weights; and (iii) mismatch between isotropic Euclidean weight norms and 3D surface sensitivity. We present a modular, two-stage single-GPU framework that resolves this compression collapse within $\approx 10.5$ GPU-hours on a single 24\,GB NVIDIA L4. First, a frozen 3-layer base INR ($D{=}384$, $\omega \le 11.5$) is modulated linearly by QR-orthonormal weight-atom dictionaries partitioned into one global block and $M{=}8$ bounded, unnormalized 3D Gaussian spatial anchors ($\alpha \in \R^{1792}$), preserving exact coefficient-space linearity at every 3D coordinate. Second, dataset-averaged diagonal Gauss-Newton sensitivity weights (estimated in FP32 via Rademacher probes) define a fixed globally weighted Euclidean metric for a semi-whitened ($p{=}0.50$) 512-D SVD-skip KL-VAE ($16{\times}32$ energy-ordered tokens), paired with a 10-layer 1D Flow Matching DiT and exact-paired 2-Rectified Flow distillation. On \texttt{EPFL-IVRL/ShapeNetSDF} Chairs, replacing a 7,441-D global dense parameterization with 1,792-D localized weight atoms raises unseen 512-D SVD variance from 51.3\% to 79.37\% ($N{=}170$, yielding 80.78\% unseen F@1\% without a VAE) and lifts 512-D VAE reconstruction from 50.7\% to 85.59\% F@1\% ($N{=}16$; 87.82\% IoU). Distilled 2-Rectified Flow generates latent codes in 2.22--4.90\,ms/shape (2--4 steps, $N{=}128$, $112^3$ MC; separate from mesh extraction), supports zero-shot spatial and spectral editing, and transfers without hyperparameter tuning to Airplanes (91.78\% F@1\%, $N{=}16$) and Tables (81.00\% F@1\%, $N{=}16$). We report systematic ablations, negative results, and remaining topological limitations in full.
+\end{abstract}
+
+% ==============================================================================
+% MAIN SECTIONS
+% ==============================================================================
+\input{sections/01_intro}
+\input{sections/02_related}
+\input{sections/03_method}
+\input{sections/04_setup}
+\input{sections/05_results}
+\input{sections/06_limitations}
+\input{sections/07_conclusion}
+
+% ==============================================================================
+% REFERENCES
+% ==============================================================================
+{\small
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+% ==============================================================================
+% APPENDIX
+% ==============================================================================
+\clearpage
+\appendix
+\input{sections/08_appendix}
+
+\end{document}

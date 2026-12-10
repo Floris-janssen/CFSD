@@ -1,0 +1,130 @@
+% ==============================================================================
+% SECTION 3: METHOD
+% ==============================================================================
+\section{Method}
+\label{sec:method}
+
+Given a dataset of 3D shapes with surface and spatial signed distance supervision $\{(X^{\mathrm{gt}}_i, X^{\mathrm{surf}}_i, X^{\mathrm{unif}}_i)\}_{i=1}^N$ in $[-1,1]^3$, our framework constructs a two-stage continuous implicit representation coupled with an ordered latent flow model (\cref{fig:pipeline}): (1)~a frozen linear orthonormal weight-atom hypernetwork mapping $\alpha \in \R^{1792}$ to spatially-localized INR weight updates (\cref{sec:stage1}); (2)~a sensitivity-weighted 512-D SVD-skip KL-VAE producing energy-ordered tokens (\cref{sec:stage2}); and (3)~a 10-layer 1D Flow Matching DiT with 2-Rectified Flow distillation and zero-shot editing (\cref{sec:stage3}).
+
+% ------------------------------------------------------------------------------
+\subsection{Spatially-Localized Orthonormal Weight-Atom Frame}
+\label{sec:stage1}
+
+\paragraph{Dual-Band Sinusoidal Front-End and Analytic Sphere Prior.}
+For any query point $x \in [-1,1]^3$, the input layer applies a capped dual-band sinusoidal embedding with balanced linear modulation:
+\begin{equation}
+\begin{aligned}
+    h^{(0)}(x; \alpha) = \sin\!\Big(\omega \odot \big(&W_{\mathrm{in}} x + b_{\mathrm{in}} \\
+    &+ 0.20\, U_{\mathrm{in}}(R_{\mathrm{in}} x + c_{\mathrm{in}})\big)\Big) \in \R^D,
+\end{aligned}
+\label{eq:input_layer}
+\end{equation}
+where $D{=}384$, $U_{\mathrm{in}} \in \R^{D \times r_{\mathrm{in}}}$ ($r_{\mathrm{in}}{=}32$) is column-orthonormal ($U_{\mathrm{in}}^\top U_{\mathrm{in}} = I$), and $\omega = [\omega_{\mathrm{glob}}; \omega_{\mathrm{loc}}] \in \R^D$ splits channels evenly between a global low-frequency band $\omega_{\mathrm{glob}} \in [2.0, 5.5]$ and a localized detail band $\omega_{\mathrm{loc}} \in [5.0, 11.5]$. Capping $\omega \le 11.5$ limits multi-layer phase rotation $\Delta\phi_k = \omega_k w_k^\top \Delta x$ so geometrically similar shapes remain correlated in weight space. The output head adds an analytic sphere prior $r_0{=}0.45$ so random initializations begin as valid unit-gradient SDFs:
+\begin{equation}
+\begin{aligned}
+    f_\alpha(x) &= \sqrt{\norm{x}_2^2 + 10^{-6}} - r_0 \\
+    &\quad + (w_{\mathrm{out}} + 0.10\,\Delta w_{\mathrm{out}})^\top h^{(L)} + b_{\mathrm{out}} + 0.10\,\Delta b_{\mathrm{out}}.
+\end{aligned}
+\label{eq:output_head}
+\end{equation}
+The linear $0.20{\times}$ input and $0.10{\times}$ output scaling factors equalize natural parameter RMS across input, hidden, and output blocks, preventing isotropic perturbations from disproportionately perturbing the scalar output head (\cref{sec:ablations}).
+
+\paragraph{Bounded Unnormalized 3D Gaussian Spatial Anchors.}
+To isolate local part variations without category-specific masks, we learn $M{=}8$ anisotropic 3D Gaussian anchor envelopes initialized symmetrically at the eight spatial octants $(\pm 0.36, \pm 0.36, \pm 0.36)$:
+\begin{equation}
+    g_m(x) = \exp\!\left(-\frac{1}{2}\sum_{c \in \{x,y,z\}} \left(\frac{x_c - \mu_{m,c}}{\sigma_{m,c}}\right)^2\right) \in (0, 1],
+\label{eq:gaussian_anchor}
+\end{equation}
+with centers $\mu_m \in [-0.90, 0.90]^3$ and bounded scales $\sigma_m \in [0.22, 0.46]^3$ (initialized at $0.42$) trained at a slow anchor learning rate ($2{\times}10^{-4}$). Keeping $g_m(x)$ \emph{unnormalized} ensures local weight perturbations decay toward zero in distant off-surface space (if $0 \le g_m(x) \le \varepsilon$ outside anchor $m$'s support, its pre-activation displacement energy is attenuated by at most $\varepsilon^2$). As shown in \cref{sec:ablations}, both upper and lower bounds on $\sigma_m$ are essential: unbounded scales ($\sigma \to 0.85$) leak across distant parts, overly tight scales ($\sigma \le 0.36$) create inter-octant dead-zones, and partition-of-unity softmax routing ($\sum_m g_m(x){=}1$) keeps distant anchors active off-surface.
+
+\paragraph{Mutually Orthogonal QR Frames and Orthonormal Weight-Atom Dictionaries.}
+Across $L{=}3$ non-residual hidden layers $l \in \{0,1,2\}$ with SiLU activations and tapering base weights $W_{\mathrm{base}}^{(l)} \in \R^{D \times D}$ (initialized with Frobenius norm $\approx 8.96 \cdot 0.82^l$ and trained under weight decay $\lambda_W{=}0.10$), we parameterize reduced-QR orthonormal matrices $U_l, V_l \in \R^{D \times r_{\mathrm{tot}}}$ ($r_{\mathrm{tot}} = r_g + M r_l = 40 + 8{\times}20 = 200 \le D$) partitioned into mutually orthogonal global columns $(U_{l,0}, V_{l,0})$ and per-anchor local columns $(U_{l,m}, V_{l,m})$ satisfying $U_{l,a}^\top U_{l,b} = \delta_{ab} I$ and $V_{l,a}^\top V_{l,b} = \delta_{ab} I$.
+
+Directly fitting unconstrained dense cores $\{R_l^{(0)}, R_l^{(m)}\}$ yields $5{,}929$--$15{,}241$ parameters per shape and leaves excess cross-layer nullspace during per-shape optimization, whereas diagonal cores remove cross-channel mixing and degrade 3D topology (\cref{sec:ablations}). Instead, we constrain the per-shape updates to lie inside learned QR-orthonormal matrix-atom dictionaries:
+\begin{equation}
+\begin{aligned}
+    \Delta W_l(x;\,\alpha) &= U_{l,0}\!\left(\sum_{k=1}^{K_0} \alpha_k^{(0)} B_{l,k}^{(0)}\right)\!V_{l,0}^\top \\
+    &\quad + \sum_{m=1}^{M} g_m(x)\,U_{l,m}\!\left(\sum_{k=1}^{K_{\mathrm{loc}}} \alpha_k^{(m)} B_{l,k}^{(m)}\right)\!V_{l,m}^\top,
+\end{aligned}
+\label{eq:weight_atoms}
+\end{equation}
+where the global orthonormal atom matrix $Q_{\mathrm{glob}} \in \R^{d_{\mathrm{glob}}^{\mathrm{raw}} \times K_0}$ ($Q_{\mathrm{glob}}^\top Q_{\mathrm{glob}} = I_{K_0}$, $K_0{=}512$) maps $\alpha^{(0)} \in \R^{512}$ linearly onto $(R_{\mathrm{in}}, c_{\mathrm{in}}, \{R_l^{(0)}, c_l^{(0)}\}_{l=0}^2, \Delta w_{\mathrm{out}}, \Delta b_{\mathrm{out}})$, and each local orthonormal atom matrix $Q_{\mathrm{loc},m} \in \R^{d_{\mathrm{loc}}^{\mathrm{raw}} \times K_{\mathrm{loc}}}$ ($Q_{\mathrm{loc},m}^\top Q_{\mathrm{loc},m} = I_{K_{\mathrm{loc}}}$, $K_{\mathrm{loc}}{=}160$) maps $\alpha^{(m)} \in \R^{160}$ linearly onto $(\{R_l^{(m)}, c_l^{(m)}\}_{l=0}^2)$. Concatenating these yields a compact per-shape code:
+\begin{equation}
+    \alpha = \big[\alpha^{(0)};\,\alpha^{(1)};\,\dots;\,\alpha^{(8)}\big] \in \R^{512 + 8 \times 160} = \R^{1792}.
+\label{eq:code_dim}
+\end{equation}
+
+\paragraph{Algebraic Properties and Scope.}
+Because $U_l, V_l$ are column-orthonormal and the stacked atom dictionaries $Q_{\mathrm{glob}}, Q_{\mathrm{loc},m}$ are Frobenius-orthonormal, the unmasked block-stacked weight-atom map satisfies an exact Euclidean-to-Frobenius isometry $\fnorm{\Delta W_{\mathrm{stack}}(\alpha) - \Delta W_{\mathrm{stack}}(\beta)} = \norm{\alpha - \beta}_2$ and is strictly injective (eliminating $S_D$ and $GL(r)$ gauge ambiguities). At any queried 3D point $x \in \R^3$, the spatially varying envelopes $g_m(x) \in (0, 1]$ modulate each local block so point-wise Frobenius norms are weighted by $g_m(x)^2$; critically, however, $\Delta W_l(x;\,\alpha)$ remains \emph{strictly linear in $\alpha$ at every 3D coordinate $x$}. Consequently, interpolating codes $(1{-}t)\alpha + t\beta$ yields exact affine interpolation of every effective weight matrix $W_l(x)$, avoiding the quadratic cross-term defect $-t(1{-}t)(A_1-A_2)(B_1-B_2)^\top$ incurred by bilinear LoRA parameterizations $A B^\top$. Note that weight-space linearity does not algebraically guarantee geometric SDF convexity through three nonlinear $\sin/\mathrm{SiLU}$ layers; we therefore evaluate midpoint Eikonal validity and watertightness empirically (\cref{sec:lora_exp}).
+
+\paragraph{Phase~1 Frame Pretraining and Phase~2 MAP Fitting.}
+In Phase~1, we initialize all QR raw matrices with unit column norms ($1/\sqrt{\mathrm{rows}}$) and train $(W_{\mathrm{base}}, U, V, Q, \mu, \sigma)$ jointly with a 1,024-shape stratified code bank for 12,000 steps under a global-first $\ell_2$ prior ($2{\times}10^{-4}$ on $\alpha^{(0)}$, $6{\times}10^{-4}$ on $\alpha^{(1:M)}$) and base weight decay $\lambda_W{=}0.10$. Once Phase~1 finishes, all base weights, frames, anchors, and atom dictionaries are permanently frozen (forming a fixed linear orthonormal hypernetwork). In Phase~2, each shape $i$ is fitted independently for 2,000 Adam steps starting from the Phase~1 mean code $\bar{\alpha}$:
+\begin{equation}
+\begin{aligned}
+    \alpha_i^* = \arg\min_{\alpha_i}\;\Big( &\lambda_z \Lcal_{\mathrm{zero}} + 2.5\Lcal_{\mathrm{surf,asym}} + \Lcal_{\mathrm{unif}} \\
+    &+ \lambda_e \Lcal_{\mathrm{eik}}^{\mathrm{tet}} + \lambda_r \norm{\alpha_i - \bar{\alpha}}_2^2 \Big),
+\end{aligned}
+\label{eq:p2_loss}
+\end{equation}
+with $\lambda_z{=}5.2$, $\lambda_e{=}0.44$, $\lambda_r{=}2.1{\times}10^{-2}$, calibrated interior-protection weights in $\Lcal_{\mathrm{surf,asym}}$ ($w_a{=}3.6$ for $s{<}0, \hat{s}{>}s$; $w_f{=}2.1$ for $s{<}-0.002, \hat{s}{>}-0.004$), and tetrahedral finite-difference Eikonal regularization $\Lcal_{\mathrm{eik}}^{\mathrm{tet}}$ ($\epsilon{=}4{\times}10^{-3}$) evaluated on \emph{both} near-surface ($96$ pts) and uniform off-surface ($64$ pts) samples to prevent free-space gradient oscillations.
+
+% ------------------------------------------------------------------------------
+\subsection{Sensitivity-Weighted Semi-Whitened Spectral Skip VAE}
+\label{sec:stage2}
+
+\paragraph{Dataset-Averaged Diagonal Gauss-Newton Sensitivity Weighting.}
+To weight each coordinate of $\alpha_i \in \R^{1792}$ according to its impact on the 3D surface SDF, we estimate the diagonal Gauss-Newton sensitivity matrix $F(\alpha_i) = \frac{1}{M_p}\sum_{j=1}^{M_p} J_j^\top J_j$ ($J_j = \nabla_{\alpha} f_{\alpha_i}(x_j)$) in \textbf{strict FP32} via $K{=}8$ Rademacher probes $v^{(k)} \in \{-1,+1\}^{M_p}$ over $M_p{=}512$ surface and near-surface points~\cite{hutchinson1989stochastic}:
+\begin{equation}
+    \hat{F}_{\mathrm{diag}}(\alpha_i) = \frac{1}{K}\sum_{k=1}^{K}\!\left(\nabla_{\alpha}\!\left[\frac{1}{\sqrt{M_p}}\sum_{j=1}^{M_p} v_j^{(k)} f_{\alpha_i}(x_j)\right]\right)^{\!\odot 2}\!\!\!.
+\label{eq:rademacher_fisher}
+\end{equation}
+Under dataset z-score normalization $\tilde{\alpha}_i = (\alpha_i - \mu_\alpha) \oslash \sigma_\alpha$, transforming derivatives by the chain rule requires multiplying by $\sigma_\alpha^{\odot 2}$ before median-normalizing and square-root tempering in FP32:
+\begin{equation}
+\begin{aligned}
+    F_{\mathrm{norm},i} &= \hat{F}_{\mathrm{diag}}(\alpha_i) \odot \sigma_\alpha^{\odot 2}, \\
+    \tilde{F}_i &= \mathrm{clip}\!\left(\!\left(\frac{F_{\mathrm{norm},i}}{\mathrm{median}(F_{\mathrm{norm}})}\right)^{\!0.5}\!,\; 0.2,\; 10.0\right).
+\end{aligned}
+\label{eq:fisher_temper}
+\end{equation}
+Averaging $\tilde{F}_i$ across the training set gives a single fixed diagonal vector $\bar{f} = \frac{1}{N}\sum_{i=1}^N \tilde{F}_i \in \R^{1792}$ and scaling matrix $D_F = \mathrm{diag}(\bar{f}^{1/2})$. We note explicitly that using a constant dataset-averaged diagonal matrix $D_F$ defines a \emph{globally weighted Euclidean metric} rather than a spatially varying Riemannian metric on the shape manifold.
+
+\paragraph{Semi-Whitened SVD Linear Skip and 3D SDF Distillation.}
+Computing the rank-$d$ ($d{=}512$) SVD of the sensitivity-weighted normalized code matrix $\tilde{A} D_F = U_d \Sigma_d V_d^\top$ with singular standard deviations $s_k = \Sigma_{d,kk}/\sqrt{N-1}$ and semi-whitening exponent $p{=}0.50$, we initialize the VAE's linear skip projections as:
+\begin{equation}
+    W_{\mathrm{enc}}^{\mathrm{init}} = \mathrm{diag}(s_k^{-p}) V_d^\top D_F,\quad
+    W_{\mathrm{dec}}^{\mathrm{init}} = D_F^{-1} V_d \mathrm{diag}(s_k^{p}).
+\label{eq:svd_skip}
+\end{equation}
+Because $\mathrm{diag}(s_k^p)\mathrm{diag}(s_k^{-p}) = I_d$, the skip product $W_{\mathrm{dec}}^{\mathrm{init}} W_{\mathrm{enc}}^{\mathrm{init}} = D_F^{-1} V_d V_d^\top D_F$ is invariant to $p$ and defines the orthogonal projection onto the top-$d$ sensitivity-weighted subspace (providing an accurate zero-training linear baseline before MLP residual refinement). Wrapping this linear skip with 768-wide MLP residuals yields a 512-D KL-VAE trained for 90 epochs under an EMA gradient-norm-balanced objective:
+\begin{equation}
+\begin{aligned}
+    \Lcal_{\mathrm{VAE}} &= \Lcal_{\mathrm{sens}} + \beta_{\mathrm{KL}}\Lcal_{\mathrm{KL}} \\
+    &\quad + \alpha_{\mathrm{fn}}\,\mathrm{sg}\!\left(\frac{\norm{\nabla_{\hat{\tilde{\alpha}}}\Lcal_{\mathrm{sens}}}_2}{\norm{\nabla_{\hat{\tilde{\alpha}}}\Lcal_{\mathrm{3D}}}_2 + \epsilon}\right)\Lcal_{\mathrm{3D}},
+\end{aligned}
+\label{eq:s3_loss}
+\end{equation}
+where $\Lcal_{\mathrm{sens}} = \E[\norm{\tilde{F}_i^{1/2}\odot(\hat{\tilde{\alpha}}_i - \tilde{\alpha}_i)}_2^2]$ uses the per-shape tempered sensitivity weights, $\beta_{\mathrm{KL}}{=}10^{-4}$, and $\Lcal_{\mathrm{3D}}$ is a category-agnostic thin-slab SDF distillation loss that upweights thin surfaces detected automatically via opposite-direction finite probes ($\min(f(x{+}\delta u), f(x{-}\delta u)) > -0.004$). (In Appendix~\ref{app:text_ext}, we also document an auxiliary semantic CLIP alignment term $\lambda_{\mathrm{sem}}\Lcal_{\mathrm{sem}}$~\cite{yao2025vavae} used for preliminary text-conditioned experiments.)
+
+After training, each latent dimension $j \in \{1,\dots,512\}$ carries a measurable 3D functional energy $E_j = \sigma_{z,j}\norm{D_F (W_{\mathrm{dec}})_{:,j}}_2$. Reshaping standardized latents $x_1 = (z - \mu_z)/\sigma_z$ into $T{=}16$ tokens of width $C{=}32$ yields a strictly monotonically decaying coarse-to-fine spectrum ($E_0/E_{\max} = 1.000 \to E_{15}/E_{\max} = 0.165$; \cref{fig:svd_energy}b).
+
+% ------------------------------------------------------------------------------
+\subsection{Ordered Spectral Flow Matching, 2-Rectified Flow, and Zero-Shot Editing}
+\label{sec:stage3}
+
+\paragraph{1D Spectral Flow Matching DiT.}
+Rather than diffusing raw 1,792-D weights directly, we train a 10-layer 1D Diffusion Transformer~\cite{peebles2023dit} ($H{=}384$, 6 heads, QK-norm, $\approx 20\text{M}$ parameters) over the ordered 512-D VAE latent sequence $x_1 \in \R^{16 \times 32}$ using linear Conditional Flow Matching / Rectified Flow~\cite{lipman2023flowmatching,liu2023rectified}:
+\begin{equation}
+    x_t = (1{-}t)x_0 + t x_1,\quad u_t = x_1 - x_0,\quad x_0 \sim \N(0, I),
+\label{eq:rf_path}
+\end{equation}
+with mixed logit-normal (80\%, $\xi \sim \N(0,1)$) and uniform (20\%) timestep sampling~\cite{esser2024sd3} and spectral energy channel weights $w_E \propto (E/\bar{E})^{0.35}$:
+\begin{equation}
+    \Lcal_{\mathrm{FM}}(\Phi) = \E\!\left[\norm{w_E^{1/2}\!\odot\!(v_\Phi(x_t,t) - u_t)}_2^2\right].
+\label{eq:fm_loss}
+\end{equation}
+
+\paragraph{ODE Integration, Guidance Comparison, and 2-Rectified Flow.}
+At inference, we integrate the learned velocity field with a 60-step second-order Heun ODE solver and mild high-band tapering $\tau_j = \mathrm{clip}((E_j/E_{\max})^{0.10}, 0.80, 1.0)$. For conditional sampling variants (detailed in Appendix~\ref{app:text_ext}), we compare unguided conditional velocity ($v_c$), Autoguidance~\cite{karras2024autoguidance}, Limited-Interval Adaptive Projected Guidance (APG~\cite{kynkaanniemi2024limited,sadat2025apg}, where orthogonal projection prevents guidance norm growth), and hybrid APG+AG. To accelerate latent synthesis, we generate $2{,}048$ \emph{exact-matched} teacher pairs $(z_0, z_1)$ from the 60-step ODE solver (retaining each exact initial noise tensor $z_0$) and train a 2-Rectified Flow~\cite{liu2023rectified} student for 3,500 steps, compressing ODE integration to 2--4 steps.
+
+\paragraph{Zero-Shot Spatial and Spectral Editing.}
+The two-stage architecture exposes two training-free editing operations: (i)~\textbf{Spatial Anchor Swap}, which copies the local weight-atom slices $\alpha^{(m)}$ of lower-hemisphere anchors ($\mu_{m,y} \le \mathrm{median}(\mu_y)$) from a donor shape into a source shape with zero retraining; and (ii)~\textbf{Soft-Release Spectral Editing}, which clamps coarse silhouette tokens $x_t^{[:4]} = (1{-}t)\epsilon^{[:4]} + t x_{1,\mathrm{src}}^{[:4]}$ for $t < t_{\mathrm{rel}}{=}0.45$ and releases all 16 tokens for $t \ge t_{\mathrm{rel}}$.

@@ -1,0 +1,7 @@
+% ==============================================================================
+% SECTION 7: CONCLUSION
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We investigated why global sinusoidal weight-space 3D SDF models collapse under low-dimensional compression and presented a modular two-stage framework trainable within $\approx 10.5$ GPU-hours on a single 24\,GB NVIDIA L4. By combining capped dual-band sinusoidal frequencies ($\omega \le 11.5$), bounded unnormalized 3D Gaussian spatial anchors ($\sigma \in [0.22, 0.46]$), and frozen QR-orthonormal weight-atom dictionaries ($\alpha \in \R^{1792}$) with dataset-averaged FP32 diagonal Gauss-Newton sensitivity weighting inside a 512-D semi-whitened SVD-skip KL-VAE, unseen 512-D SVD variance increases from 51.3\% to 79.37\% ($N{=}170$) and 512-D VAE reconstruction rises from 50.7\% to 85.59\% F@1\% ($N{=}16$, 87.82\% IoU). Paired with a 10-layer 1D Flow Matching DiT and exact-paired 2-Rectified Flow distillation, the model synthesizes latent weight codes in 2.22--4.90\,ms/shape, supports training-free spatial and spectral editing, and transfers its representation without hyperparameter tuning to Airplanes (91.78\% F@1\%) and Tables (81.00\% F@1\%). Alongside our negative results on diagonal modulation, softmax routing, residual sine-skips, and 4-layer Lipschitz amplification, these findings provide concrete, reproducible guidelines for low-resource implicit 3D representation learning.
