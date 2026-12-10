@@ -181,6 +181,7 @@ def _run_part_editing_gallery(inr, model, s3_space, p2_ds, text_data, figs_dir, 
     """Step 4.4d: Zero-Shot Spatial (anchor swap) + Spectral (soft-release) Part Editing Gallery."""
     print("[Gate 4.4d] Running Zero-Shot Spatial + Spectral Part Editing Gallery...", flush=True)
     lt, lc = s3_space["latent_shape"]
+    T, C = model.num_tokens, model.token_dim
     cm, cs = p2_ds["code_mean"].float().to(device), p2_ds["code_std"].float().clamp_min(1e-5).to(device)
     lm, ls = s3_space["lat_mean"].float().to(device), s3_space["lat_std"].float().clamp_min(1e-5).to(device)
 
@@ -188,9 +189,9 @@ def _run_part_editing_gallery(inr, model, s3_space, p2_ds, text_data, figs_dir, 
     th_va = p2_ds["val_codes"][:8].float().to(device)
     mu_y = inr.anchors_mu[:, 1].detach()
     med_y = mu_y.median()
-    lo_anchors = [m for m in range(inr.M) if mu_y[m] <= med_y]
-    g_dim = inr.global_dim
-    l_dim = inr.local_dim_per_anchor
+    lo_anchors = [m for m in range(inr.num_anchors) if mu_y[m] <= med_y]
+    g_dim = inr.k_global
+    l_dim = inr.k_local
 
     sp_meshes, sp_titles, sp_1c = [], [], []
     for k in range(4):
@@ -212,15 +213,15 @@ def _run_part_editing_gallery(inr, model, s3_space, p2_ds, text_data, figs_dir, 
     save_shaded_gallery(sp_meshes, sp_titles, sp_fig, ncols=3, suptitle=f"Zero-Shot Spatial Anchor Part Editing (Bottom Anchors Swapped) | 1-Comp={100*np.mean(sp_1c):.0f}%")
 
     # 2. Spectral Soft-Release Editing: lock coarse tokens [0:4] until t_rel=0.45, steer with target caption
-    z_src_all = ((s3_space["va_mu"][:4].float().to(device) - lm) / ls).reshape(4, lt, lc)
+    z_src_all = ((s3_space["va_mu"][:4].float().to(device) - lm) / ls).reshape(4, T, C)
     z_ed = sample_soft_release_edit(
         model, z_src_all,
         text_data["va_clip_nat"][4:8], text_data["va_t5_nat"][4:8], text_data["va_m_nat"][4:8],
         s3_space, lock_tokens=4, t_rel=0.45, steps=60, w_cfg=1.6, seed=42, amp_dtype=amp_dtype,
     )
     with torch.no_grad():
-        th_src = s3_space["vae"].decode(z_src_all * ls + lm) * cs + cm
-        th_ed = s3_space["vae"].decode(z_ed * ls + lm) * cs + cm
+        th_src = s3_space["vae"].decode(z_src_all.reshape(4, lt, lc) * ls + lm) * cs + cm
+        th_ed = s3_space["vae"].decode(z_ed.reshape(4, lt, lc) * ls + lm) * cs + cm
 
     sr_meshes, sr_titles, sr_1c = [], [], []
     for k in range(4):

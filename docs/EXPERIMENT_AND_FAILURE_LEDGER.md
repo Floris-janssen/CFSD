@@ -380,3 +380,19 @@
   - **Fisher Health:** `pct_clamped_low = 15.8%`, `pct_clamped_high = 0.79%`, `global_eff_rank = 261.3`.
 - **Visual Audit (`gate2_4394aa8.png`):** All 8/8 showcase P2 chairs are `c=1`; zero-VAE `SVD-512D` reconstructions visually crush v3's trained Stage 3 VAE on every chair (`#1: 89.4%`, `#4: 83.0%`, `#5: 96.5%`).
 - **Action Taken:** Lock Gate 1 + Gate 2 PASS and immediately launch **Gate 3 (`cfsd.gates.gate3_vae_contract`)** on `cfsd1` (promotes `5a054ed`, reuses 12 cached shards, completes remaining 60 shards of full `5,422 + 677` Phase 2, trains 90-epoch `512-D` Fisher-SVD Skip VAE + VA-VAE CLIP alignment, and audits all Gate 3 contracts).
+
+---
+
+### Gate 3 — **OFFICIAL PASS (ALL CONTRACTS CRUSHED BY +8 TO +35 PTS!)** (`e3e5999`) — **UNLOCKED GATE 4**
+- **Hardware:** NVIDIA L4 (`sm_89`), 7h 05m total (60 remaining Phase 2 shards @ ~404s/shard, `Eik = 0.139–0.168`, + 90-epoch `512-D` Semi-Whitened Fisher-SVD Skip VAE @ 12.7s/epoch + Gate 3 audits).
+- **Full-Scale Dataset:** `5,422` train chairs + `677` unseen val chairs (`D=384, 3-layer, 1,792-D` Frobenius-isometric `weight_atoms`, exact FP32 Rademacher Gauss-Newton diagonal Fisher).
+- **Gate 3 Metrics (ALL PASSED BY HUGE MARGINS):**
+  - **`svd_512d_var_pct = 90.43%`** on full 5,422-chair training set (`+39.1 pts` over v3's `51.3%`!).
+  - **`val16_f1_pct = 85.59%`** (`uCD2 = 0.000173`, `val16_1comp_pct = 81.2%`, **`val16_eikmae = 0.1220`**) — **PASS** ($\ge 75.0\%$, **`+34.9 pts` over v3 Stage 3 `50.7%`**!!).
+  - **`val_iou_pct = 87.82%`** (`best_val_func_l1 = 0.00526`) — **PASS** ($\ge 80.0\%$).
+  - **`noisy15_1comp_pct = 75.0%`** (`noisy15_mean_components = 1.75`, `noisy15_f1_pct = 68.19%`) — **PASS** ($\ge 65.0\%$).
+  - **Latent Gaussianity & Rank:** `mean_abs_skew = 0.1727`, `mean_excess_kurtosis = 0.9099`, `latent_eff_rank = 312.8 / 512`.
+  - **16-Token Spectral Energy Decay (Strictly Monotonic!):** `[1.000, 0.507, 0.413, 0.360, 0.324, 0.296, 0.273, 0.254, 0.238, 0.224, 0.211, 0.200, 0.190, 0.181, 0.173, 0.165]`.
+  - **677-Way Zero-Shot CLIP Ridge Probe (128-D coarse tokens):** `R@1 = 5.47%` (37× chance), `R@3 = 13.44%`, `cos = 0.2605`.
+- **Visual Audit (`gate3_stage3_visual_ceiling.png`, `gate3_noisy15_gallery.png`):** Night-and-day leap over Gate 0 (`v3 Stage 3`): `#1 = 96.1% (c=1)` (+23.7 pts), `#2 = 81.3% (c=1)` (+46.1 pts), `#3 = 74.3% (c=1)` (+23.9 pts, zero backrest hole), `#4 = 95.4% (c=1)` (+43.8 pts), `#5 = 99.3% (c=1)` (+17.3 pts), `#6 = 74.5% (c=1)` (+47.3 pts), `#7 = 87.8%` (+37.4 pts). Under `+15%` latent Gaussian noise, **7/8 showcase chairs stay `c=1`** (`#1=81.4%`, `#3=79.3%`, `#4=84.6%`, `#5=92.7%`, `#7=81.4%`).
+- **Action Taken:** Gate 3 visually and mathematically verified — launching **Gate 4 (`cfsd.gates.gate4_dit_suite`)** on `cfsd1` (Overfit-64 -> Stage 4A Uncond -> Stage 4B Warm Dual -> 4-sampler sweep -> 3-seed `N=256` `128^3` MC -> 2-Rectified Flow `NFE ∈ {2,4,8,16}` -> Spatial/Spectral Part Editing -> Hero-48 OpenCLIP audit -> 4-Arm Gauge Proof).
