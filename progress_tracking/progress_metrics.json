@@ -1,0 +1,43 @@
+{
+  "plan_source": "option_a_master_plan_iclr_neurips_main_track.md",
+  "last_updated": "2026-12-11T00:38:00+01:00",
+  "current_week": "Week 2 (Hygiene + Kill-Test 3D) - Awaiting Go Order",
+  "phase0_kill_tests": {
+    "full_677_p2_f1_pct": {"target_tmlr": 88.0, "target_iclr": 90.0, "actual": null, "log_ref": null},
+    "non_tuning_661_delta_pts": {"max_allowed": 1.0, "actual": null, "log_ref": null},
+    "full_677_vae_f1_uncond_pct": {"target_tmlr": 82.0, "target_iclr": 85.0, "actual": null, "log_ref": null},
+    "stage2_vs_direct512_f1_gain_pts": {"prune_if_le": 1.0, "target_iclr": 2.5, "actual": null, "log_ref": null},
+    "fisher_vs_euclid_f1_gain_pts": {"prune_if_le": 0.5, "target_iclr": 2.0, "actual": null, "log_ref": null},
+    "chunked_inference_peak_vram_gb": {"target_tmlr": 4.0, "target_iclr": 2.5, "actual": null, "log_ref": null}
+  },
+  "pillar1_reconstruction": {
+    "cifar10_psnr_512d": {"target_iclr": 30.0, "actual": null, "log_ref": null},
+    "cifar10_psnr_1024d": {"target_iclr": 33.0, "stop_a1_below": 28.0, "actual": null, "log_ref": null},
+    "celeba64_psnr_1024d": {"target_iclr": 29.0, "actual": null, "log_ref": null},
+    "chairs_677_f1_pct": {"target_iclr": 85.0, "actual": null, "log_ref": null},
+    "multicat_5class_p2_f1_pct": {"target_iclr": 85.0, "actual": null, "log_ref": null},
+    "midpoint_eikmae_vs_matched_mlora": {"target_iclr": 0.18, "actual": null, "log_ref": null}
+  },
+  "pillar2_discriminative": {
+    "cifar10_linear_acc_pct": {"target_iclr": 72.0, "stop_a1_below": 68.0, "actual": null, "log_ref": null},
+    "cifar10_mlp_acc_pct": {"target_iclr": 78.0, "actual": null, "log_ref": null},
+    "celeba64_attr_acc_pct": {"target_iclr": 88.0, "actual": null, "log_ref": null},
+    "shapenet_5class_acc_pct": {"target_iclr": 90.0, "actual": null, "log_ref": null}
+  },
+  "pillar3_generation_editing": {
+    "cifar10_uncond_fid_60st": {"target_iclr": 25.0, "actual": null, "log_ref": null},
+    "cifar10_rf2_nfe4_fid": {"target_iclr": 28.0, "actual": null, "log_ref": null},
+    "chairs_n256_1nna_pct": {"target_range": [47.0, 55.0], "stop_a2_above": 60.0, "actual": null, "log_ref": null},
+    "chairs_n256_cov_pct": {"target_iclr": 50.0, "actual": null, "log_ref": null},
+    "chairs_n256_1comp_pct": {"target_iclr": 70.0, "stop_a2_below": 65.0, "actual": null, "log_ref": null},
+    "chairs_3d_swap_1comp_pct": {"target_iclr": 50.0, "actual": null, "log_ref": null}
+  },
+  "stop_conditions": {
+    "stop_a1_2d_failure": "PENDING",
+    "stop_a2_3d_gen_ceiling": "PENDING",
+    "stop_b1_prune_stage2_vae": "PENDING",
+    "stop_b2_prune_fisher_df": "PENDING",
+    "stop_c1_feature_concat_parity": "PENDING",
+    "stop_c2_matched_mlora_parity": "PENDING"
+  }
+}
