@@ -33,12 +33,12 @@ phase2:
   steps: 2000
   batch_chairs: 85
   lr: 2.0e-2
-  zero_weight: 5.4
-  asym_weight: 3.5
-  flip_weight: 2.05
+  zero_weight: 5.2
+  asym_weight: 3.6
+  flip_weight: 2.1
   sign_weight: 0.0
-  eik_weight: 0.42
-  reg_weight: 1.85e-2
+  eik_weight: 0.44
+  reg_weight: 2.1e-2
   fisher_probes: 8
   fisher_pts: 512
 

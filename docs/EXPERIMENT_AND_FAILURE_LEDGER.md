@@ -322,3 +322,29 @@
 - **Hardware:** NVIDIA L4 (`sm_89`), 2.15m (`--reuse_p1` on `5a054ed` `D=384, 1,792-D` `weight_atoms`).
 - **Gate 1 Metrics:** `max_wbase_fro = 11.87`, `frob_isometry_rel_err = 0.0`, `unseen16_clean_f1_pct = 82.84%`, `clean_1comp = 87.5%` (`mc = 1.50`), `clean_eikmae = 0.1370`, `noise05_1comp = 87.5%`, `noise15_f1 = 81.52%`, `noise25_1comp = 75.0%`, `locality_leak_ratio = 0.0748`, `midpoint_wt = 100.0%`, `midpoint_1comp = 87.5%`, `midpoint_eikmae = 0.1640`, `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair due to `lr=2.1e-2, steps=2000` vs `C4`'s `lr=2.0e-2, steps=1800` which hit `81.2%`).
 - **Action Taken (Try 25):** Restore `C4`'s exact `steps=1800, lr=2.0e-2` with `reg_weight=1.9e-2, eik_weight=0.40` (keeps `87.5%` Clean 1C & `81.2%` Noise15 1C) and run Gate 1 (`--reuse_p1`) -> Gate 2.
+
+---
+
+### Try 25 — Gate 1 (**ALL PASS!**) + Gate 2 (**3/4 PASS — `ValVar=80.74%`, `SVD-512D F@1%=76.53%`, `1-NN=95.61%`, `P2 1-Comp=82.8%`**) (`6091f7a`) — **HAIRLINE MISS BY `0.52%` ON `P2 Val64 F@1% = 84.48%`**
+- **Hardware:** NVIDIA L4 (`sm_89`), 69.5m total (2.1m Gate 1 `--reuse_p1` on `5a054ed` + 67.4m Gate 2: 10 train shards = 850 chairs + 64 unseen val chairs at `128^3`).
+- **Config Diff:** `phase2: steps=1800, lr=2.0e-2, asym=3.4, flip=2.0, sign_weight=0.0, eik=0.40, reg=1.9e-2` on `5a054ed` (`D=384, 3-layer, 1,792-D` `weight_atoms`).
+- **Gate 1 Metrics (ALL PASSED WITH HUGE MARGINS):**
+  - `max_wbase_fro = 11.87` (`[11.87, 7.08, 4.26]`, `spec_norms = [6.101, 4.474, 1.145]`) — **PASS**
+  - `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 1e-7` — **PASS**
+  - `unseen16_clean_f1_pct = 82.43%`, **`clean_1comp = 87.5%`** (`mc = 1.562`), **`clean_eikmae = 0.1367`**
+  - **`noise05/15/25_1comp = 81.2% / 75.0% / 75.0%`**, **`noise15_f1 = 81.33%`** — **PASS** ($\ge 70\%$)
+  - `locality_leak_ratio = 0.0741` (`reverse = 0.1593`) — **PASS** ($< 0.10$)
+  - `midpoint_wt = 100.0%`, `midpoint_1comp = 75.0%`, **`midpoint_eikmae = 0.1624`** — **PASS** ($< 0.22$)
+- **Gate 2 Metrics (3/4 CRUSHED; `P2 F@1%` AT `84.48%` — 0.52 PTS BELOW `85.0%`):**
+  - **`svd_unseen_val_var_pct = 80.74%`** (`k=64: 50.5%`, `256: 69.7%`, `512: 80.7%`) — **PASS** ($\ge 72\%$, `+29.4 pts` over v3!)
+  - **`svd_unseen64_f1_pct = 76.53%`** (`Val32 = 75.18%`, `Val16 = 73.79%`, **`svd_eikmae = 0.1193`**, ZERO VAE!) — **PASS** ($\ge 70\%$, `+25.8 pts` over v3's trained Stage 3 VAE!)
+  - **`semantic_cluster_gap = +0.1175`** (`>= +0.10`, **`archetype_1nn_acc_pct = 95.61%`**!) — **PASS**
+  - **`p2_unseen_1comp_pct = 82.8%`**, **`p2_unseen_eikmae = 0.1494`**, **`p2_unseen64_f1_pct = 84.48%`** (`Val32 = 83.70%`, `Val16 = 82.41%`) — **HAIRLINE FAIL** (`-0.52%` vs `85.0%`).
+- **Action Taken (Try 26):** Inspect `gate1_6091f7a.png` + `gate2_6091f7a.png`, raise zero-surface anchor weight `l_z: 4.0 -> 5.0` in `phase2_fitter.py` + dial `eik: 0.40 -> 0.34, reg: 1.9e-2 -> 1.7e-2, asym: 3.4 -> 3.3, flip: 2.0 -> 1.95` to gain `+0.8–1.2 pts` `F@1%` (`>= 85.2%`) while preserving `Noise15_1C >= 75%` and `MidEik <= 0.175`, AND verify on Gate 1 + Gate 2!
+
+---
+
+### Try 26 — Gate 1 (`--reuse_p1` on `5a054ed`): `zero_weight=5.4, A35/F205/R185/E42, 2000st` (`74523e6`) — **`Val16=83.07%` (`Clean1C=81.2%`), FAILED `Noise15_1C` BY 1 CHAIR (`68.8%`)**
+- **Hardware:** NVIDIA L4 (`sm_89`), 2.15m (`--reuse_p1` on `5a054ed`).
+- **Gate 1 Metrics:** `max_wbase_fro = 11.87`, `unseen16_clean_f1_pct = 83.07%` (`uCD2 = 0.000127`), `clean_1comp = 81.2%` (`mc = 1.50`), `clean_eikmae = 0.1450`, `noise05_1comp = 75.0%`, `noise15_f1 = 81.69%`, `locality_leak_ratio = 0.0728`, `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.1763`, `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair).
+- **Action Taken (Try 27):** Tighten `reg_weight: 1.85e-2 -> 2.1e-2`, `eik_weight: 0.42 -> 0.44`, `asym: 3.6, flip: 2.1`, `zero_weight: 5.2` (shrinks `code_rms` to push `Noise15_1C >= 75%` while keeping `Val64 >= 85.0%`) and run Gate 1 -> Gate 2.
