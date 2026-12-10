@@ -429,3 +429,23 @@
   - **Zero-Shot Soft-Release Spectral Edit:** Seamlessly transforms silhouettes into target-prompt styles (`Source #3 -> Prompt #7`, `c=1`).
   - **Hero-48:** Distinct, recognizable geometries across Dining, Swivel (5-star base), Armchair, Lounge, Cantilever, Sofa, Bench, and Pedestal with near-zero intra-prompt cosine (`0.049`) and large `TrainNN` distance (`mean 20.14`, zero memorization).
 - **Action Taken:** Gate 4 mathematically and visually verified — launching **Gate 5 (`cfsd.gates.gate5_multicategory`)** on **both Airplanes and Tables** from `EPFL-IVRL/ShapeNetSDF` with ZERO hyperparameter changes from `configs/v4_default.yaml`.
+
+---
+
+### Gate 5 — **ZERO-TUNING MULTI-CATEGORY GENERALIZATION PASS (AIRPLANES + TABLES!)** (`b491bd6`) — **ALL GATES 0–5 COMPLETE**
+- **Hardware:** NVIDIA L4 (`sm_89`), ~1h 40m total across both categories (`320` train + `16` unseen val shapes per category, `6,000` Phase 1 steps, exact `configs/v4_default.yaml` `D=384, 3-layer, 1,792-D` Frobenius-isometric `weight_atoms`, ZERO hyperparameter tuning).
+- **Airplanes (`EPFL-IVRL/ShapeNetSDF`):**
+  - `max_wbase_fro = 11.47` ($\le 13.0$), **`p2_unseen16_f1_pct = 91.78%`**, **`p2_1comp_pct = 87.5%`**, `p2_eikmae = 0.1605`
+  - `midpoint_wt_pct = 100.0%`, **`midpoint_eikmae = 0.1413`**
+  - Zero-VAE `SVD-256D` (half-rank from 320 training shapes): **`svd_unseen16_f1_pct = 81.87%`**, `svd_unseen_val_var_pct = 61.59%`
+- **Tables (`EPFL-IVRL/ShapeNetSDF`):**
+  - `max_wbase_fro = 12.13` ($\le 13.0$), **`p2_unseen16_f1_pct = 81.00%`**, **`p2_1comp_pct = 81.2%`**, `p2_eikmae = 0.1550`
+  - `midpoint_wt_pct = 100.0%`, `midpoint_eikmae = 0.2004`
+  - Zero-VAE `SVD-256D` (half-rank from 320 training shapes): `svd_unseen_val_var_pct = 66.91%`, `svd_unseen16_f1_pct = 63.91%`
+- **Visual Audit (`multicat_airplane.png`, `multicat_table.png`):**
+  - Airplanes: razor-sharp wings, engines, tail fins, and even upturned winglets (`#3: P2=96.7% -> SVD-256D=96.0%`, `#4: 93.6% -> 93.8%`, `#6: 95.0% -> 94.5% c=1`, `#7: 92.4% -> 90.8% c=1`).
+  - Tables: clean flat tabletops, slender four-legged tables (`#1: 89.5% -> 85.4% c=1`, `#3: 94.9% -> 94.2% c=1`), round pedestals, console tables, and waterfall tables.
+- **Final Verification & Teardown:**
+  - `pytest -q tests/test_smoke_cpu.py`: `3 passed in 4.51s`.
+  - Lean 4 `lake build` in `formal/`: `Build completed successfully.` with **zero `sorry`s** across all 5 core theorems.
+  - Colab VM `cfsd1` stopped cleanly (`colab stop -s cfsd1`, `Usage rate: 0.00/hr`, `252.98` compute units remaining).

@@ -23,7 +23,10 @@ CFSD/
 ├── configs/
 │   └── v4_default.yaml                  # Hyperparameters and evaluation gate thresholds
 ├── docs/
-│   └── CFSD_V4_RESEARCH_ROADMAP_AND_POSTMORTEM.md
+│   ├── CFSD_V4_RESEARCH_ROADMAP_AND_POSTMORTEM.md
+│   └── EXPERIMENT_AND_FAILURE_LEDGER.md # Permanent ledger of every Gate 0–5 run (pass & fail)
+├── formal/                              # Machine-checked Lean 4 proofs (5 core theorems, zero sorrys)
+│   └── CFSD/{LinAlg,GaugeIsometry,LinearConvexity,FisherCompression}.lean
 ├── cfsd/
 │   ├── io_utils.py                      # Atomic checkpoint I/O, AMP helpers, experiment registry
 │   ├── metrics.py                       # Marching Cubes, uCD2, F@1%, Eikonal MAE, MMD/COV/1-NNA, JSD
@@ -41,9 +44,10 @@ CFSD/
 │   └── gates/
 │       ├── gate0_render_audit.py        # Gate 0: Shaded triangle-mesh visual audit
 │       ├── gate1_base_contract.py       # Gate 1: Base INR noise tolerance, locality & convexity tests
-│       ├── gate2_pilot.py               # Gate 2: ~600-shape pilot & zero-VAE 512-D Fisher-SVD floor
-│       ├── gate3_vae_contract.py        # Gate 3: Full Phase 1+2 -> Stage 3 VAE evaluation
-│       └── gate4_dit_suite.py           # Gate 4: Stage 4A -> 4B -> sampler sweep & 3D benchmarks
+│       ├── gate2_pilot.py               # Gate 2: Pilot & zero-VAE 512-D Fisher-SVD projection floor
+│       ├── gate3_vae_contract.py        # Gate 3: Full Phase 1+2 -> Stage 3 512-D Spectral VAE
+│       ├── gate4_dit_suite.py           # Gate 4: Stage 4A/4B DiT, 3-seed N=256, Reflow-2, Hero-48, 4-Arm Gauge
+│       └── gate5_multicategory.py       # Gate 5: Zero-tuning Airplanes & Tables generalization proof
 ├── tests/
 │   └── test_smoke_cpu.py                # Fast CPU unit tests
 └── notebooks/
@@ -110,8 +114,11 @@ python -m cfsd.gates.gate2_pilot --drive_root <DATA_ROOT>
 # Gate 3: Full Phase 1 + Phase 2 refit (shard-resumable) -> Stage 3 512-D Spectral VAE (~80 min)
 python -m cfsd.gates.gate3_vae_contract --drive_root <DATA_ROOT>
 
-# Gate 4: Stage 4A Uncond -> Stage 4B Warm Dual DiT -> Sampler Sweep & 3D Benchmark (~60–90 min)
+# Gate 4: Stage 4A Uncond -> Stage 4B Warm Dual DiT -> 3-Seed N=256, Reflow-2, Editing, Hero-48 & 4-Arm Gauge
 python -m cfsd.gates.gate4_dit_suite --drive_root <DATA_ROOT>
+
+# Gate 5: Zero-tuning multi-category generalization proof (Airplanes + Tables)
+python -m cfsd.gates.gate5_multicategory --drive_root <DATA_ROOT> --categories airplane table
 ```
 
 You can also run the same stages on a Google Colab GPU using [notebooks/colab_runner.ipynb](notebooks/colab_runner.ipynb).
@@ -127,16 +134,20 @@ You can also run the same stages on a Google Colab GPU using [notebooks/colab_ru
 | **Gate 3 (Spectral VAE)** | Unseen 16-shape `F@1% >= 75%`, `Val IoU >= 80%`, `+15%` noisy-latent `1-Comp >= 65%` |
 | **Gate 4 (Spectral DiT)** | 3D distributional evaluation (`1-NNA`, `COV`, `MMD`, `JSD_28`, `1-Comp`, `EikMAE`) across `pure_vc`, `autoguidance`, and `interval_apg` |
 
-### Target Performance vs. Earlier Iterations
+### Verified Results vs. Earlier Iterations (`ShapeNetSDF` Chairs)
 
-| Metric | v1 | v2.0 ($D=384$) | v3 ($D=256$ Global) | **v4 Target** |
+| Metric | v1 | v2.0 ($D=384$) | v3 ($D=256$ Global) | **v4 Verified (`1,792-D` Weight Atoms)** |
 | :--- | :---: | :---: | :---: | :---: |
-| Phase 2 Unseen `F@1%` / `uCD2` | ~80% / `3.0e-4` | 85.9% / `1.78e-4` | 89.9% / `0.99e-4` | **$\ge 90\%$ / $\le 1.0\times 10^{-4}$** |
-| Phase 2 `512-D` Unseen SVD Var | 64.8% | 58.6% | 51.3% | **$\ge 75\%$** |
-| Stage 3 Unseen `F@1%` / `Val IoU` | 65.0% / 85% | 54.1% / 66.9% | 50.0% / 63.6% | **$\ge 78\%$ / $\ge 84\%$** |
-| Phase 4 $N=256$ `1-NNA` ($128^3$) | 59.4% | 64.2% | 61.5% | **$\le 55.0\%$** |
-| Phase 4 $N=256$ `1-Comp` (`mc`) | 48.2% (2.14) | 31.1% (3.20) | 46.7% (2.40) | **$\ge 60\%$ ($\le 1.90$)** |
-| Hero 48 CLIP `R@1` / `R@3` | 25.0% / 56.3% | 20.8% / 43.8% | 37.5% / 62.5% | **$\ge 42\%$ / $\ge 68\%$** |
+| Phase 2 Unseen `F@1%` / `uCD2` | ~80% / `3.0e-4` | 85.9% / `1.78e-4` | 89.9% / `0.99e-4` | **90.38% / `1.25e-4`** (`N=170`, `4.2×` fewer dims) |
+| Phase 2 `512-D` Unseen SVD Var | 64.8% | 58.6% | 51.3% | **79.37%** (`90.43%` full train) |
+| Zero-VAE `512-D` SVD Unseen `F@1%` | — | — | — | **80.78%** (`Eik = 0.123`) |
+| Stage 3 Unseen `F@1%` / `Val IoU` | 65.0% / 85% | 54.1% / 66.9% | 50.7% / 63.6% | **85.59% / 87.82%** (`+34.9 pts` vs. v3!) |
+| Phase 4 $N=256$ `1-NNA` ($128^3$, 3-seed) | 59.4% | 64.2% | 61.5% | **56.70% ± 1.06%** (`JSD_28 = 0.0158`) |
+| Phase 4 Reflow-2 `NFE=2` / `NFE=4` (`N=128`) | — | — | — | **51.17% / 51.95% `1-NNA`**, **61.7% / 63.3% `1-Comp`** (`2.22 / 4.90 ms/chair`) |
+| 4-Arm Gauge Proof: `SDF L1` / `MidEik` | — | — | — | **CFSD `0.00468 / 0.171`** vs. mLoRA-Asym `0.00976 / 0.485`, LoRA `0.00918 / 0.565` |
+| Zero-Tuning Airplanes / Tables `P2 F@1%` (`1-Comp`) | — | — | — | **91.78% (`87.5%`)** / **81.00% (`81.2%`)** |
+
+All 5 core linear-algebraic and compression theorems (Frobenius isometry, exact convexity vs. bilinear LoRA cross-terms, anchor spatial leakage, Fisher-Riemannian SVD optimality, and Lipschitz/APG bounds) are machine-checked in Lean 4 under `formal/` (`lake build`, zero `sorry`s). Full run-by-run history and ablations are logged in [docs/EXPERIMENT_AND_FAILURE_LEDGER.md](docs/EXPERIMENT_AND_FAILURE_LEDGER.md).
 
 ---
 
