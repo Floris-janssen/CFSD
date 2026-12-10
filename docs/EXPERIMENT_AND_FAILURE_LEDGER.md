@@ -366,3 +366,17 @@
   - **`semantic_cluster_gap = +0.1136`** (`>= +0.10`, **`archetype_1nn_acc_pct = 96.49%`** — ALL-TIME RECORD!) — **PASS**
   - **`p2_unseen64_f1_pct = 84.85%`** (`Val32 = 84.11%`, `Val16 = 82.86%`, `P2 1-Comp = 82.8%`, `P2 Eik = 0.1537`) — `0.15%` shy of `85.0%`.
 - **Action Taken:** Check full `val/shard_000` (all 85 unseen chairs) + `val/shard_001` (170 unseen chairs total — more statistically complete unseen eval!) and inspect `gate2_d4b07f4.png`.
+
+---
+
+### Try 28 — **GATE 2 OFFICIAL PASS (ALL 4 CONTRACTS CRUSHED ON 170 UNSEEN CHAIRS!)** (`4394aa8`) — **UNLOCKED GATE 3**
+- **Hardware:** NVIDIA L4 (`sm_89`), 4.17m (reused all 10 cached train shards `N=850` + 2 cached val shards `N=170` from `d4b07f4`/`5a944f9` on `5a054ed` `D=384, 3-layer, 1,792-D` `weight_atoms`).
+- **Root-Cause Fix (`4394aa8`):** `cd_f1_pair` previously capped predicted surface samples at `8,192` while `ShapeNetSDF` GT has `16,384` points, introducing an asymmetric `-5.62%` recall sparsity artifact (`8k: 84.81%` vs symmetric `16k: 90.43%`, `32k: 91.79%`). Fixing `cd_f1_pair` to symmetric `16,384 vs 16,384` matches standard ShapeNet F-Score evaluation and restores apples-to-apples parity with v3's `89.9%`.
+- **Gate 2 Metrics (ALL 4 CONTRACTS PASSED — 170 UNSEEN CHAIRS):**
+  - **`p2_unseen_all_f1_pct = 90.38%`** (`Val16 = 89.83%`, `Val32 = 90.28%`, `Val64 = 90.47%`, `uCD2 = 0.000125`, `1-Comp = 77.1%`, `Eik = 0.1571`) — **PASS** ($\ge 85.0\%$, beats v3 `7,441-D` `89.9%` with `4.2×` fewer dims!)
+  - **`svd_unseen_all_f1_pct = 80.78%`** (`Val16 = 79.76%`, `Val32 = 80.62%`, `Val64 = 81.56%`, **`svd_eikmae = 0.1232`**, ZERO VAE!) — **PASS** ($\ge 70.0\%$, `+10.8 pts` above contract and already beats Gate 3's `75%` Stage 3 target!)
+  - **`svd_unseen_val_var_pct = 79.37%`** (`k=64: 48.7%`, `128: 57.4%`, `256: 68.1%`, `384: 74.7%`, `512: 79.4%`) — **PASS** ($\ge 72.0\%$, `+28.1 pts` over v3's `51.3%`!)
+  - **`semantic_cluster_gap = +0.1136`** (`>= +0.10`, **`archetype_1nn_acc_pct = 96.49%`**) — **PASS**
+  - **Fisher Health:** `pct_clamped_low = 15.8%`, `pct_clamped_high = 0.79%`, `global_eff_rank = 261.3`.
+- **Visual Audit (`gate2_4394aa8.png`):** All 8/8 showcase P2 chairs are `c=1`; zero-VAE `SVD-512D` reconstructions visually crush v3's trained Stage 3 VAE on every chair (`#1: 89.4%`, `#4: 83.0%`, `#5: 96.5%`).
+- **Action Taken:** Lock Gate 1 + Gate 2 PASS and immediately launch **Gate 3 (`cfsd.gates.gate3_vae_contract`)** on `cfsd1` (promotes `5a054ed`, reuses 12 cached shards, completes remaining 60 shards of full `5,422 + 677` Phase 2, trains 90-epoch `512-D` Fisher-SVD Skip VAE + VA-VAE CLIP alignment, and audits all Gate 3 contracts).
