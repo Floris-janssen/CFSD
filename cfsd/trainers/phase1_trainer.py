@@ -145,7 +145,7 @@ def train_phase1_v4(
 
         if model.core_mode == "weight_atoms":
             kg = model.k_global
-            l_code = 1.0e-4 * th_raw[:, :kg].pow(2).mean() + 3.5e-4 * th_raw[:, kg:].pow(2).mean()
+            l_code = 2.0e-4 * th_raw[:, :kg].pow(2).mean() + 6.0e-4 * th_raw[:, kg:].pow(2).mean()
         else:
             l_code = 2.0e-4 * th_raw.pow(2).mean()
         loss = 3.5 * l_zero + 2.5 * l_surf + 1.0 * l_unif + float(cfg_p1["eik_weight"]) * l_eik + l_code

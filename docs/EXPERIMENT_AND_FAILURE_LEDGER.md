@@ -204,3 +204,12 @@
   - `w_base_fro = [14.27, 13.10, 13.02]` (**FAIL** `> 13.0`), `clean_1comp = 62.5%`, `noise15_1comp = 56.2%` (**FAIL** `< 70%`, `mc = 3.312`).
 - **Mathematical Diagnosis:** `0.7071 * (h + F.silu(...))` leaked `0.7071^3 = 35%` of raw layer-0 sinusoids across depth and boosted gradients into `w_bases[1..2]` (`spec_norm[2]` rose `1.49 -> 4.00`), pushing `w_base_fro` past `13.0` and spawning small floating slivers (`mc = 3.31`).
 - **Action Taken (Try 16):** Use damped residual skip `h = 0.25 * h + F.silu(...)` + `wbase_wd = 0.16` (restores tapering `w_base_fro <= 11.5`) + balanced interior guard (`asym=2.0, flip=1.4`, `phase2: eik=0.28, reg=8e-3`).
+
+---
+
+### Try 16 — Gate 1: Damped `0.25` Skip + `wbase_wd=0.16` (`88b991c`) — **FAILED BY 1 CHAIR ON NOISE15 [KEPT FOR ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 11.06m (`pilot_steps=10000`, 1,024 chairs).
+- **Gate 1 Metrics:** `w_base_fro = [8.83, 7.33, 4.90]` (PASS), `frob_isometry_rel_err = 0.0`, `max_qr_ortho_err = 8e-7`, `locality_leak_ratio = 0.0280` (2.8%!), `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2136` (PASS), `unseen16_clean_f1_pct = 80.03%` (`uCD2 = 0.000157`), `clean_1comp = 75.0%`, `noise05/15/25_1comp = 75.0% / 62.5% / 68.8%` (**FAIL** `< 70%`).
+- **Probe (`task-485`):** `phase2: lr=1.5e-2, eik=0.35, reg=2e-2, asym=2.2, flip=1.5` gave `Val16 = 79.10%`, `Val32 = 79.29%`, `Clean1C = 81.2%`, `Noise15_1C = 68.8%`, `MidEik = 0.1896`, `RMS = 0.534`.
+- **Mathematical Diagnosis:** `wbase_wd=0.16` over-shrank `w_base_fro` to `8.83` (costing ~2.4 pts of `F@1%` vs Try 15's `82.45%`), while `lr_codes=1.5e-2` inflated `RMS` to `0.567` (vs Try 10's `0.384`, which hit `81.2%/75%/75%` noise 1-Comp). Furthermore, 3 hidden layers at `D=256` capped even v3's `7,441-D` global INR at `82.87%` on `Val[:16]`.
+- **Action Taken (Try 17):** Increase depth to **`num_hidden = 4`** inside the **exact same `1,024-D` `weight_atoms` budget** (`k_global=320, k_local=88`), `0.35` damped residual skip, `wbase_wd=0.09`, `lr_codes=1.0e-2` + tight global-first code prior (`2e-4` / `6e-4` -> `RMS ~ 0.38`), `asym=1.8, flip=1.3`.
