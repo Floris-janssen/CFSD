@@ -10,7 +10,7 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 import trimesh
-from cfsd.io_utils import RegistryV4, get_device_and_amp, load_yaml_config, safe_json_save, safe_load
+from cfsd.io_utils import RegistryV4, get_device_and_amp, get_git_commit, load_yaml_config, safe_json_save, safe_load, safe_torch_save
 from cfsd.metrics import cd_f1_pair, effective_rank, extract_mesh_mc, surface_eikonal_mae
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.render import save_shaded_gallery
@@ -32,21 +32,41 @@ def main():
     assert reg.is_gate_passed("gate1_base_contract"), "Gate 1 has NOT passed yet! Fix Phase 1 before running Gate 2."
 
     p1_ckpt = reg.get("gate1_base_contract")["artifacts"]["ckpt"]
+    p1_ck = safe_load(p1_ckpt)
+    p1_commit = p1_ck.get("git_commit", "unknown")
     inr = FastLocalizedINR_V4.from_checkpoint(p1_ckpt, device=device)
-    init_mean = safe_load(p1_ckpt)["train_code_mean"].float().to(device)
+    init_mean = p1_ck["train_code_mean"].float().to(device)
 
     idx_d = json.load(open(os.path.join(v2_root, "data_cache", "dataset_index.json")))
     caps = json.load(open(os.path.join(v2_root, "text_embeddings", "cfsd_v2_captions_and_tags.json")))
 
-    # Fit n_train_shards (~850 train chairs) + 16 unseen val chairs
+    # Fit n_train_shards (~850 train chairs) + cache commit-stamped shards for Gate 3 reuse
     tr_codes, tr_fish, tr_archs = [], [], []
     BS = int(cfg["phase2"]["batch_chairs"])
+    p2_tr_dir = os.path.join(v4_root, "phase2_v4", "train")
+    os.makedirs(p2_tr_dir, exist_ok=True)
+    cur_commit = get_git_commit()
     for si in range(args.n_train_shards):
         d = safe_load(idx_d["splits"]["train"]["shards"][si]["shard_pt"])
+        out_sh = os.path.join(p2_tr_dir, f"codes_shard_{si:03d}.pt")
+        if os.path.exists(out_sh):
+            sd = safe_load(out_sh)
+            if sd.get("p1_commit") == p1_commit and sd.get("git_commit") == cur_commit and sd["codes_fp16"].shape[1] == inr.code_dim:
+                tr_codes.append(sd["codes_fp16"].float()); tr_fish.append(sd["fisher_fp32"].float())
+                tr_archs.extend([caps["train"].get(m, {}).get("archetype", "other") for m in d["model_ids"]])
+                print(f"[Gate 2 Pilot] Reused cached train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
+                continue
+        cl, fl, zl, sl, el = [], [], [], [], []
         for st in range(0, len(d["model_ids"]), BS):
             en = min(len(d["model_ids"]), st + BS)
-            tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean, cfg["phase2"])
-            tr_codes.append(tb); tr_fish.append(fb)
+            tb, fb, zb, sb, eb = fit_batch_cores_and_fp32_fisher(inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean, cfg["phase2"])
+            cl.append(tb); fl.append(fb); zl.append(zb); sl.append(sb); el.append(eb)
+        cc, fc = torch.cat(cl), torch.cat(fl)
+        safe_torch_save(
+            {"split": "train", "shard_idx": si, "p1_commit": p1_commit, "git_commit": cur_commit, "model_ids": d["model_ids"], "codes_fp16": cc.half(), "fisher_fp32": fc.float(), "zero_l1": torch.cat(zl), "surf_l1": torch.cat(sl), "eik_mae": torch.cat(el)},
+            out_sh,
+        )
+        tr_codes.append(cc); tr_fish.append(fc)
         tr_archs.extend([caps["train"].get(m, {}).get("archetype", "other") for m in d["model_ids"]])
         print(f"[Gate 2 Pilot] Fitted train shard {si+1}/{args.n_train_shards} (N={len(tr_archs)})", flush=True)
 

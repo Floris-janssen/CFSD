@@ -89,7 +89,8 @@ def fit_batch_cores_and_fp32_fisher(
             l_e = torch.zeros(B, device=device)
 
         l_reg = float(cfg_p2["reg_weight"]) * (theta - init_mean_dev).pow(2).mean(dim=1)
-        loss = (4.0 * l_z + 2.5 * l_s + 1.0 * l_u + l_sign + float(cfg_p2["eik_weight"]) * l_e + l_reg).sum()
+        lz_w = float(cfg_p2.get("zero_weight", 4.0))
+        loss = (lz_w * l_z + 2.5 * l_s + 1.0 * l_u + l_sign + float(cfg_p2["eik_weight"]) * l_e + l_reg).sum()
 
         old_sc = scaler.get_scale() if (use_scaler and use_amp) else 1.0
         scaler.scale(loss).backward()
@@ -136,6 +137,7 @@ def run_full_phase2_v4(p1_ckpt_path: str, data_index: dict, out_dir: str, cfg_p2
     for p in fast_inr.parameters():
         p.requires_grad_(False)
     p1_ck = safe_load(p1_ckpt_path)
+    p1_commit = p1_ck.get("git_commit", "unknown")
     init_mean_dev = p1_ck["train_code_mean"].float().to(device)
     BS_CH = int(cfg_p2["batch_chairs"])
 
@@ -151,10 +153,11 @@ def run_full_phase2_v4(p1_ckpt_path: str, data_index: dict, out_dir: str, cfg_p2
             out_sh = os.path.join(sp_dir, f"codes_shard_{si:03d}.pt")
             if os.path.exists(out_sh):
                 sd = safe_load(out_sh)
-                sp_mids.extend(sd["model_ids"])
-                sp_codes.append(sd["codes_fp16"])
-                sp_fish.append(sd["fisher_fp32"])
-                continue
+                if sd.get("p1_commit") == p1_commit and sd["codes_fp16"].shape[1] == fast_inr.code_dim:
+                    sp_mids.extend(sd["model_ids"])
+                    sp_codes.append(sd["codes_fp16"])
+                    sp_fish.append(sd["fisher_fp32"])
+                    continue
             t0 = time.time()
             d = safe_load(sh["shard_pt"])
             cl, fl, zl, sl, el = [], [], [], [], []
@@ -170,7 +173,7 @@ def run_full_phase2_v4(p1_ckpt_path: str, data_index: dict, out_dir: str, cfg_p2
                 el.append(eb)
             cc, fc = torch.cat(cl), torch.cat(fl)
             safe_torch_save(
-                {"split": sp, "shard_idx": si, "model_ids": d["model_ids"], "codes_fp16": cc, "fisher_fp32": fc, "zero_l1": torch.cat(zl), "surf_l1": torch.cat(sl), "eik_mae": torch.cat(el)},
+                {"split": sp, "shard_idx": si, "p1_commit": p1_commit, "git_commit": get_git_commit(), "model_ids": d["model_ids"], "codes_fp16": cc, "fisher_fp32": fc, "zero_l1": torch.cat(zl), "surf_l1": torch.cat(sl), "eik_mae": torch.cat(el)},
                 out_sh,
             )
             sp_mids.extend(d["model_ids"])

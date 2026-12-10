@@ -30,14 +30,15 @@ phase1:
   code_noise_std: 0.0
 
 phase2:
-  steps: 1800
-  batch_chairs: 43
+  steps: 2000
+  batch_chairs: 85
   lr: 2.0e-2
-  asym_weight: 3.4
-  flip_weight: 2.0
+  zero_weight: 5.4
+  asym_weight: 3.5
+  flip_weight: 2.05
   sign_weight: 0.0
-  eik_weight: 0.40
-  reg_weight: 1.9e-2
+  eik_weight: 0.42
+  reg_weight: 1.85e-2
   fisher_probes: 8
   fisher_pts: 512
 
