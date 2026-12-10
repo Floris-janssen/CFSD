@@ -280,3 +280,25 @@
 - **Hardware:** NVIDIA L4 (`sm_89`), 1.62m (`--reuse_p1` on `9e27a46` `D=320, 1,280-D` `weight_atoms`).
 - **Gate 1 Metrics:** `max_wbase_fro = 11.30` (PASS), `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 1e-7`, `unseen16_clean_f1_pct = 81.58%` (`uCD2 = 0.000141`), `clean_1comp = 75.0%` (`mc = 1.625`), `clean_eikmae = 0.1964`, `locality_leak_ratio = 0.0643` (PASS), `midpoint_wt = 100.0%`, `midpoint_eikmae = 0.2007` (PASS), `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair).
 - **Action Taken (Try 22):** Move to `P2_A34_F20_S1_R14` (`asym=3.4, flip=2.0, sign_weight=1.0, eik=0.32, reg=1.4e-2`), which achieved `clean16_1c = 87.5%`, `noise15_1c = 75.0%`, `mid_eik = 0.1979` in `task-686`, and chain Gate 1 -> Gate 2 (64 unseen val chairs).
+
+---
+
+### Try 22 — Gate 1 (**ALL PASS!**) + Gate 2 (**3/4 PASS — `ValVar=85.61%`, `SVD-512D F@1%=76.05%`, `Gap=+0.1223`, `1-NN=93.86%`**) (`42ad4b0`) — **SINGLE MISS: `P2 F@1% = 82.48%` (< 85%)**
+- **Hardware:** NVIDIA L4 (`sm_89`), 50.5m total (1.6m Gate 1 `--reuse_p1` on `9e27a46` + 48.9m Gate 2: 10 train shards = 850 chairs + 64 unseen val chairs at `128^3`).
+- **Config Diff:** `phase2: asym=3.4, flip=2.0, sign_weight=1.0, eik=0.32, reg=1.4e-2, steps=1600, lr=1.8e-2` on `9e27a46` (`D=320`, 3-layer non-residual, `r_g=32, 8×16`, `1,280-D` Frobenius-isometric `weight_atoms`, smooth overlap `sigma ∈ [0.22, 0.46]`).
+- **Gate 1 Metrics (ALL PASSED — INCLUDING STRICT `.agent/rules/cfsd_contracts.md`):**
+  - `max_wbase_fro = 11.30` (`[11.30, 8.48, 4.87]`, `spec_norms = [5.960, 4.663, 1.447]`) — **PASS** ($\le 13.0$)
+  - `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - `unseen16_clean_f1_pct = 80.38%`, `clean_1comp = 75.0%` (`mc = 1.688`), `clean_eikmae = 0.1904`
+  - `noise15_1comp_pct = 75.0%` (`noise15_f1 = 76.26%`, `noise25_1comp = 68.8%`) — **PASS** ($\ge 70\%$)
+  - `locality_leak_ratio = 0.0592` — **PASS** ($< 0.10$)
+  - `midpoint_wt_pct = 100.0%`, `midpoint_1comp_pct = 75.0%`, `midpoint_eikmae = 0.1943` — **PASS** ($< 0.22$)
+- **Gate 2 Metrics (3/4 PASSED WITH HUGE MARGINS; SINGLE MISS: `P2 F@1% = 82.48%`):**
+  - **`svd_unseen_val_var_pct = 85.61%`** (`k=64: 52.5%`, `128: 62.4%`, `256: 73.9%`, `384: 80.8%`, `512: 85.6%`) — **PASS** ($\ge 72\%$, `+34.3 pts` over v3!)
+  - **`svd_unseen64_f1_pct = 76.05%`** (`Val32 = 75.15%`, `Val16 = 73.49%`, `svd_eikmae = 0.1606`, ZERO VAE!) — **PASS** ($\ge 70\%$, `+25.4 pts` over v3's trained Stage 3 VAE!)
+  - **`semantic_cluster_gap = +0.1223`** (`dining_gap=+0.0835`, `swivel_gap=+0.1610`, **`archetype_1nn_acc = 93.86%`**) — **PASS** ($\ge +0.12$!)
+  - **Fisher Health:** `pct_clamped_low = 7.51%`, `pct_clamped_high = 0.20%` (textbook FP32 health).
+  - `p2_unseen64_f1_pct = 82.48%` (`Val32 = 81.23%`, `Val16 = 80.67%`, `1-Comp = 71.9%`, `Eik = 0.1997`) — **FAIL** (2.52 pts below `85.0%`).
+- **Mathematical Diagnosis:** `asym=3.4 × flip=2.0 = 6.8×` one-sided outward bloat cost `~2.4 pts` of `F@1%` compared to `9e27a46`'s own `83.07%` on `Val[:16]` (which would be `~85.0%` on `Val[:64]`), while `D=320, 1,280-D` still has `+13.6 pts` of `ValVar` headroom (`85.61%` vs `72%`)!
+- **Visual Audit (`gate1_42ad4b0.png`, `gate2_42ad4b0.png`):** Clean, solid shaded chairs across all 8 showcase pairs; zero-VAE `SVD-512D` already beats v3's trained Stage 3 VAE on every single chair (`#1: 89.0% vs 72.4%`, `#2: 71.7% vs 35.2%`, `#4: 82.2% vs 51.6%`, `#5: 96.7% vs 82.0%`, `#7: 73.6% vs 50.4%`). Follow-up zero-step probe (`task-748`) mapped the exact `D=320, 1,280-D` Pareto curve (`82.81% F@1% @ 43.8% Noise15_1C` vs `80.67% F@1% @ 75.0% Noise15_1C`).
+- **Action Taken (Try 23):** Shift the entire Pareto frontier up by `+3–4 pts` `F@1%` by spending `+5–6 pts` of our `+13.6 pts` excess `ValVar` headroom (`85.61%` vs `72%`): scale to **`D = 384`, 3-layer non-residual, `r_g = 40, 8×20`, `1,792-D` Frobenius-isometric `weight_atoms` (`k_g = 512, k_l = 160`)**, `12,000` Phase 1 steps, `wbase_wd = 0.10`, aligned `phase1/phase2` `sign_weight = 1.0`, `asym = 2.8/3.0`, `flip = 1.8`, `lr = 2.0e-2`.
