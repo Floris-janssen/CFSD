@@ -61,7 +61,7 @@ def surface_eikonal_mae(inr_model, theta_1: torch.Tensor, pts_np: np.ndarray, ma
 def cd_f1_pair(m_pred, ref_pts: np.ndarray, unit_scale: float = 2.0, f_thresh: float = 0.01):
     if m_pred is None or ref_pts is None:
         return float("nan"), 0.0
-    p_pts, _ = trimesh.sample.sample_surface(m_pred, count=max(6144, min(8192, len(ref_pts))))
+    p_pts, _ = trimesh.sample.sample_surface(m_pred, count=max(6144, min(16384, len(ref_pts))))
     d1, _ = cKDTree(ref_pts).query(p_pts)
     d2, _ = cKDTree(p_pts).query(ref_pts)
     ucd2 = float((np.mean(d1 ** 2) + np.mean(d2 ** 2)) / (unit_scale ** 2))
