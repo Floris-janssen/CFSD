@@ -302,3 +302,23 @@
 - **Mathematical Diagnosis:** `asym=3.4 × flip=2.0 = 6.8×` one-sided outward bloat cost `~2.4 pts` of `F@1%` compared to `9e27a46`'s own `83.07%` on `Val[:16]` (which would be `~85.0%` on `Val[:64]`), while `D=320, 1,280-D` still has `+13.6 pts` of `ValVar` headroom (`85.61%` vs `72%`)!
 - **Visual Audit (`gate1_42ad4b0.png`, `gate2_42ad4b0.png`):** Clean, solid shaded chairs across all 8 showcase pairs; zero-VAE `SVD-512D` already beats v3's trained Stage 3 VAE on every single chair (`#1: 89.0% vs 72.4%`, `#2: 71.7% vs 35.2%`, `#4: 82.2% vs 51.6%`, `#5: 96.7% vs 82.0%`, `#7: 73.6% vs 50.4%`). Follow-up zero-step probe (`task-748`) mapped the exact `D=320, 1,280-D` Pareto curve (`82.81% F@1% @ 43.8% Noise15_1C` vs `80.67% F@1% @ 75.0% Noise15_1C`).
 - **Action Taken (Try 23):** Shift the entire Pareto frontier up by `+3–4 pts` `F@1%` by spending `+5–6 pts` of our `+13.6 pts` excess `ValVar` headroom (`85.61%` vs `72%`): scale to **`D = 384`, 3-layer non-residual, `r_g = 40, 8×20`, `1,792-D` Frobenius-isometric `weight_atoms` (`k_g = 512, k_l = 160`)**, `12,000` Phase 1 steps, `wbase_wd = 0.10`, aligned `phase1/phase2` `sign_weight = 1.0`, `asym = 2.8/3.0`, `flip = 1.8`, `lr = 2.0e-2`.
+
+---
+
+### Try 23 — Gate 1: `D = 384`, 3-Layer `1,792-D` `weight_atoms` (`r_g=40, 8×20`, 12k steps) (`5a054ed`) — **ALL-TIME BEST GEOMETRY (`Val16 = 83.63%`, `Noise15 F@1% = 81.44%`, `Mid1C = 87.5%`, `MidEik = 0.1934`, `Eik = 0.1614`), NEEDS P2 MARGIN TUNE**
+- **Hardware:** NVIDIA L4 (`sm_89`), 23.65m (`steps=12000`, 1,024 chairs, `ZeroL1=0.00510, SurfL1=0.00755, Eik=0.1119, RMS=0.426`).
+- **Config Diff:** `hidden_dim=384`, `num_hidden=3`, `r_g=40, 8×20`, `k_g=512, k_l=160` (`1,792-D`), $\omega_{\text{glob}}\in[2,5.5]$, $\omega_{\text{loc}}\in[5,11.5]$, `wbase_wd=0.10`, `steps=12000`, `phase1: asym=2.8, sign_w=1.0`, `phase2: asym=3.0, flip=1.8, sign_w=1.0, reg=1.0e-2, lr=2.0e-2`.
+- **Gate 1 Metrics:**
+  - `w_base_fro = [11.87, 7.08, 4.26]` (`spec_norms = [6.101, 4.474, 1.145]`, $\prod \sigma_l = \mathbf{31.2}$ — lowest in history!) — **PASS**
+  - `max_qr_ortho_err = 1e-6`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`unseen16_clean_f1_pct = 83.63%`** (`uCD2 = 0.000124`, beats v3 `7,441-D` `82.87%` by `+0.76 pts` with `4.2×` fewer dims!), **`noise15_f1_pct = 81.44%`**!
+  - **`clean_eikmae = 0.1614`**, `locality_leak_ratio = 0.0743` (`reverse = 0.1477`), **`midpoint_wt = 100.0%`**, **`midpoint_1comp = 87.5%`**, **`midpoint_eikmae = 0.1934`** — **ALL PASS!**
+  - `noise15_1comp_pct = 56.2%` (**FAIL** `< 70%`, `reg=1.0e-2` too loose for `1,792-D` at `lr=2.0e-2`).
+- **Action Taken (Try 24):** Download `gate1_5a054ed.png` and calibrate Phase 2 margin (`asym/flip/reg/sign_w`) on this exact `5a054ed` checkpoint to pass Gate 1 (`Noise15_1C >= 75%`) + Gate 2 (`P2 Val64 F@1% >= 85%`, `ValVar >= 72%`, `SVD-512D F@1% >= 70%`, `Gap >= +0.12`).
+
+---
+
+### Try 24 — Gate 1 (`--reuse_p1` on `5a054ed`): `C4+` (`2000st, lr=2.1e-2, A34/F20/S0/R18/E38`) (`ba3f740`) — **ALL-TIME BEST `Clean1C=87.5%`, `Noise05=87.5%`, `Noise25=75%`, `Mid1C=87.5%`, `MidEik=0.164`, FAILED `Noise15_1C` BY 1 CHAIR (`68.8%`)**
+- **Hardware:** NVIDIA L4 (`sm_89`), 2.15m (`--reuse_p1` on `5a054ed` `D=384, 1,792-D` `weight_atoms`).
+- **Gate 1 Metrics:** `max_wbase_fro = 11.87`, `frob_isometry_rel_err = 0.0`, `unseen16_clean_f1_pct = 82.84%`, `clean_1comp = 87.5%` (`mc = 1.50`), `clean_eikmae = 0.1370`, `noise05_1comp = 87.5%`, `noise15_f1 = 81.52%`, `noise25_1comp = 75.0%`, `locality_leak_ratio = 0.0748`, `midpoint_wt = 100.0%`, `midpoint_1comp = 87.5%`, `midpoint_eikmae = 0.1640`, `noise15_1comp = 68.8%` (11/16, FAIL by 1 chair due to `lr=2.1e-2, steps=2000` vs `C4`'s `lr=2.0e-2, steps=1800` which hit `81.2%`).
+- **Action Taken (Try 25):** Restore `C4`'s exact `steps=1800, lr=2.0e-2` with `reg_weight=1.9e-2, eik_weight=0.40` (keeps `87.5%` Clean 1C & `81.2%` Noise15 1C) and run Gate 1 (`--reuse_p1`) -> Gate 2.
