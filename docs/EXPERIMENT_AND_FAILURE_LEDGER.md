@@ -226,3 +226,17 @@
   - `clean_1comp = 56.2%` (`mc = 3.562`), `noise15_1comp = 62.5%` (**FAIL** `< 70%`, `mc = 2.188`).
 - **Mathematical Diagnosis:** Across all 3 residual-skip tries (Tries 15, 16, 17), skipping raw layer-0 sinusoids `h^(0) = sin(omega * y_in)` forward into `h^(L)` leaked periodic sine ripples into the zero-level set (`mc = 2.06–3.56`, `Noise15_1C = 56–62.5%`), whereas non-residual SiLU layers (Tries 10–11) filtered out all ripples (`mc = 1.38–1.50`, `Noise15_1C = 75–87.5%`).
 - **Action Taken (Try 18):** Remove the raw-sine skip (`h = F.silu(...)`) while keeping **4 hidden layers + anti-bloat (`asym=1.8/1.3`) + bounded Gaussian anchors (`sigma ∈ [0.16, 0.36]`) + `1,024-D` Frobenius-isometric `weight_atoms`**, and trim `wbase_wd` slightly (`0.09 -> 0.06`) so 4 non-residual layers retain full `w_base_fro ~ [11, 9, 7, 5]` expressivity.
+
+---
+
+### Try 18 — Gate 1: 4-Layer Non-Residual `1,024-D` `weight_atoms` + `asym=1.8/1.3` (`fdb9fb8`) — **FAILED ON `Noise15_1C` (4-LAYER LIPSCHITZ + RAZOR-THIN SDF PROOF) [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), 13.37m (`pilot_steps=10000`, 1,024 chairs, `ZeroL1=0.00571, SurfL1=0.00811, Eik=0.1495, RMS=0.409`).
+- **Config Diff:** Removed `0.35 * h` raw-sine skip (`h = F.silu(...)`), `num_hidden=4`, `wbase_wd=0.06`, `asym=1.8, flip=1.3`.
+- **Gate 1 Metrics:**
+  - `w_base_fro = [11.85, 9.11, 5.06, 4.23]` (`spec_norms = [5.198, 4.590, 2.426, 1.226]`, product $\prod \sigma_l = 70.96$) — **PASS**
+  - `max_qr_ortho_err = 8e-7`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - `locality_leak_ratio = 0.0245` (2.45%!), `midpoint_wt = 100.0%`, `midpoint_1comp = 75.0%`, `midpoint_eikmae = 0.2183` — **PASS**
+  - `unseen16_clean_f1_pct = 80.33%` (`uCD2 = 0.000162`), **`clean_1comp = 75.0%`** (`clean_mean_components = 1.812`, halved from Try 17's `3.562`!).
+  - `noise05/15/25_1comp = 56.2% / 43.8% / 43.8%` (**FAIL** `< 70%`, `noise15_mean_components = 3.812`).
+- **Visual Audit (`gate1_fdb9fb8.png`):** Removing the raw-sine skip cleanly fixed `Clean 1C` (`56.2% -> 75.0%`) and `#1` (`89.5% c=1 -> 86.5% c=1`), **but** visual inspection reveals two clear failure modes: (1) thin frames/backrests (`#0`, `#2`, `#3`) have razor-thin negative SDF interiors from overly weak `asym=1.8, flip=1.3`, so `+15%` noise punches pinholes straight through thin struts (`#2: c=1 -> c=16`!), and (2) 4 layers amplify weight noise by $\prod_{l=0}^3 \sigma_l = 71.0$ (nearly $2\times$ higher than 3 layers, confirming Lean 4 Theorem 5) while $\omega_{\text{loc}} \in [5, 11]$ leaves slight surface dimpling on backrests.
+- **Action Taken (Next Probe + Try 19):** Run a fast 60s Phase 2 calibration probe on `fdb9fb8` (`asym/flip/reg`) to isolate the exact interior-margin effect vs. depth effect, then build **Try 19** on our proven **3-layer non-residual** architecture (`num_hidden=3`, smooth $\omega_{\text{glob}} \in [2.0, 5.0]$, $\omega_{\text{loc}} \in [4.5, 9.5]$) with **calibrated interior margin** (`asym ~ 2.6, flip ~ 1.6`), bounded Gaussian anchors (`[0.16, 0.36]`), and higher representational capacity within the `1,024–1,280-D` `weight_atoms` budget (`D=320` or `r_g=28, 8×14`) to clear **both** Gate 1 (`Noise15_1C >= 75%`) and Gate 2 (`P2 F@1% >= 85%`, `ValVar >= 78%`, `SVD F@1% >= 75%`).

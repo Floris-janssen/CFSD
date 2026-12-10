@@ -20,21 +20,23 @@ from cfsd.trainers.phase1_trainer import train_phase1_v4
 from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
 
 
-def _extract_col_f16(tbl, col_name: str, n_rows: int, n_pts: int, dim: int) -> torch.Tensor:
+def _extract_col_f16(tbl, col_name: str, n_rows: int, n_pts: int, src_dim: int = 4, keep_dim: int = 4) -> torch.Tensor:
     """Zero-copy Arrow C++ flattening (100x faster than .as_py())."""
     arr = tbl.column(col_name).combine_chunks()
-    # Handle nested list<list<float>> or fixed_size_list
     flat = arr
     while hasattr(flat, "values"):
         flat = flat.values
-    np_arr = flat.to_numpy(zero_copy_only=False).astype(np.float16, copy=False)
+    np_arr = flat.to_numpy(zero_copy_only=False)
     total_per_row = np_arr.size // n_rows
-    pts_avail = total_per_row // dim
-    mat = np_arr.reshape(n_rows, pts_avail, dim)
+    pts_avail = total_per_row // src_dim
+    mat = np_arr.reshape(n_rows, pts_avail, src_dim)
     if pts_avail > n_pts:
-        idx = np.linspace(0, pts_avail - 1, n_pts, dtype=np.int64)
-        mat = mat[:, idx, :]
-    return torch.from_numpy(np.ascontiguousarray(mat))
+        rng = np.random.default_rng(42)
+        idx = rng.choice(pts_avail, size=n_pts, replace=False)
+        mat = mat[:, idx, :keep_dim]
+    else:
+        mat = mat[:, :, :keep_dim]
+    return torch.from_numpy(np.ascontiguousarray(mat.astype(np.float16, copy=False)))
 
 
 def _load_or_cache_category(repo_id: str, category: str, cache_dir: str, n_train: int = 320, n_val: int = 16):
@@ -49,10 +51,11 @@ def _load_or_cache_category(repo_id: str, category: str, cache_dir: str, n_train
 
     api = HfApi()
     files = api.list_repo_files(repo_id=repo_id, repo_type="dataset")
-    tr_files = sorted([f for f in files if category in f.lower() and "train" in f.lower() and f.endswith(".parquet")])
-    va_files = sorted([f for f in files if category in f.lower() and ("val" in f.lower() or "test" in f.lower()) and f.endswith(".parquet")])
+    prefix = f"data/{category.lower()}/"
+    tr_files = sorted([f for f in files if f.lower().startswith(prefix) and "/train-" in f.lower() and f.endswith(".parquet")])
+    va_files = sorted([f for f in files if f.lower().startswith(prefix) and ("/val-" in f.lower() or "/test-" in f.lower()) and f.endswith(".parquet")])
     if not tr_files:
-        raise RuntimeError(f"No parquet files found for category '{category}' in {repo_id}")
+        raise RuntimeError(f"No parquet files found for category '{category}' under {prefix} in {repo_id}")
 
     def _collect(file_list, target_n):
         gts, sfs, uns, mids = [], [], [], []
@@ -65,16 +68,15 @@ def _load_or_cache_category(repo_id: str, category: str, cache_dir: str, n_train
             cols = set(tbl.column_names)
             take = min(tbl.num_rows, target_n - got)
             tbl = tbl.slice(0, take)
-            # Identify standard EPFL-IVRL/ShapeNetSDF column names
-            gt_col = next((c for c in ("gt_surface", "surface_points", "gt", "points_surface") if c in cols), None)
-            sf_col = next((c for c in ("near_surface", "surf_sdf", "surf", "sdf_surface") if c in cols), None)
-            un_col = next((c for c in ("uniform", "unif_sdf", "unif", "sdf_uniform") if c in cols), None)
+            gt_col = next((c for c in ("groundtruth", "gt_surface", "surface_points", "gt") if c in cols), None)
+            sf_col = next((c for c in ("surface", "near_surface", "surf_sdf", "surf") if c in cols), None)
+            un_col = next((c for c in ("uniform", "unif_sdf", "unif") if c in cols), None)
             id_col = next((c for c in ("model_id", "id", "shape_id") if c in cols), None)
             if gt_col is None or sf_col is None or un_col is None:
                 raise RuntimeError(f"Unexpected parquet columns in {fp}: {sorted(cols)}")
-            gts.append(_extract_col_f16(tbl, gt_col, take, 8192, 3))
-            sfs.append(_extract_col_f16(tbl, sf_col, take, 8192, 4))
-            uns.append(_extract_col_f16(tbl, un_col, take, 4096, 4))
+            gts.append(_extract_col_f16(tbl, gt_col, take, 8192, src_dim=4, keep_dim=3))
+            sfs.append(_extract_col_f16(tbl, sf_col, take, 8192, src_dim=4, keep_dim=4))
+            uns.append(_extract_col_f16(tbl, un_col, take, 4096, src_dim=4, keep_dim=4))
             if id_col:
                 mids.extend([str(x) for x in tbl.column(id_col).to_pylist()])
             else:

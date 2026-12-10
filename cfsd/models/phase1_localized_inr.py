@@ -147,7 +147,7 @@ class LocalizedCanonicalINR_V4(nn.Module):
             nn.ParameterList(), nn.ParameterList(), nn.ParameterList(), nn.ParameterList()
         )
         for l in range(self.num_hidden):
-            std_l = 0.035 * (0.82 ** l)
+            std_l = (0.035 * 256.0 / float(self.hidden_dim)) * (0.82 ** l)
             self.w_bases.append(nn.Parameter(torch.randn(self.hidden_dim, self.hidden_dim) * std_l))
             self.b_bases.append(nn.Parameter(torch.zeros(self.hidden_dim)))
             self.u_raws.append(nn.Parameter(torch.randn(self.hidden_dim, self.r_tot) / math.sqrt(self.hidden_dim)))

@@ -26,8 +26,8 @@ from cfsd.metrics import (
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.models.phase3_spectral_vae import SVDSkipFisherKLVAE
 from cfsd.models.phase4_spectral_dit import EMAModel, TextCondLatentDiT1D_V4
-from cfsd.models.sampler import sample_ode_v4
-from cfsd.render import save_shaded_gallery
+from cfsd.models.sampler import sample_ode_v4, sample_soft_release_edit
+from cfsd.render import render_shaded_mesh_pil, save_shaded_gallery
 from cfsd.trainers.phase4_trainer import train_stage4a_uncond, train_stage4b_warm_dual
 
 
@@ -128,18 +128,15 @@ def _run_reflow2(model, weak_m, win_kw, s3_space, text_data, cfg_p4, out_dir, de
     T, C = tuple(cfg_p4["token_shape"])
     N_PAIRS = min(2048, len(text_data["tr_clip_nat"]))
 
-    # Generate deterministic teacher (z0, z1) pairs from winning sampler
+    # Generate deterministic teacher (z0, z1) pairs from winning sampler (exact matched z0)
     pairs_p = os.path.join(out_dir, "teacher_pairs.pt")
     if not os.path.exists(pairs_p):
         print(f"[Reflow-2] Generating {N_PAIRS} deterministic teacher pairs from winning sampler...", flush=True)
-        g = torch.Generator(device=device).manual_seed(1234)
-        z0_all = torch.randn((N_PAIRS, T, C), generator=g, device=device).cpu()
-        # Sample z1 with the exact same seed & winning sampler
-        z1_all, _ = sample_ode_v4(
+        z1_all, _, z0_all = sample_ode_v4(
             model, text_data["tr_clip_nat"][:N_PAIRS], text_data["tr_t5_nat"][:N_PAIRS], text_data["tr_m_nat"][:N_PAIRS],
-            s3_space, steps=50, seed=1234, batch_size=64, amp_dtype=amp_dtype, **win_kw,
+            s3_space, steps=50, seed=1234, batch_size=64, amp_dtype=amp_dtype, return_z0=True, **win_kw,
         )
-        safe_torch_save({"z0": z0_all.half(), "z1": z1_all.cpu().half()}, pairs_p)
+        safe_torch_save({"z0": z0_all.cpu().half(), "z1": z1_all.cpu().half()}, pairs_p)
     pd = safe_load(pairs_p)
     z0, z1 = pd["z0"].float().to(device), pd["z1"].float().to(device)
     c_tr = text_data["tr_clip_nat"][:N_PAIRS].float()
@@ -178,6 +175,168 @@ def _run_reflow2(model, weak_m, win_kw, s3_space, text_data, cfg_p4, out_dir, de
     rf_eval = TextCondLatentDiT1D_V4(**ck["model_cfg"]).to(device).eval()
     rf_eval.load_state_dict(ck["ema_state_dict"])
     return rf_eval, rf2_ckpt
+
+
+def _run_part_editing_gallery(inr, model, s3_space, p2_ds, text_data, figs_dir, device="cuda", amp_dtype=torch.float16):
+    """Step 4.4d: Zero-Shot Spatial (anchor swap) + Spectral (soft-release) Part Editing Gallery."""
+    print("[Gate 4.4d] Running Zero-Shot Spatial + Spectral Part Editing Gallery...", flush=True)
+    lt, lc = s3_space["latent_shape"]
+    cm, cs = p2_ds["code_mean"].float().to(device), p2_ds["code_std"].float().clamp_min(1e-5).to(device)
+    lm, ls = s3_space["lat_mean"].float().to(device), s3_space["lat_std"].float().clamp_min(1e-5).to(device)
+
+    # 1. Spatial Anchor Swap: swap bottom-half anchor local weight-atoms between pairs of unseen chairs
+    th_va = p2_ds["val_codes"][:8].float().to(device)
+    mu_y = inr.anchors_mu[:, 1].detach()
+    med_y = mu_y.median()
+    lo_anchors = [m for m in range(inr.M) if mu_y[m] <= med_y]
+    g_dim = inr.global_dim
+    l_dim = inr.local_dim_per_anchor
+
+    sp_meshes, sp_titles, sp_1c = [], [], []
+    for k in range(4):
+        src_c = th_va[k : k + 1].clone()
+        tgt_c = th_va[k + 4 : k + 5].clone()
+        hyb_c = src_c.clone()
+        for m in lo_anchors:
+            s0, s1 = g_dim + m * l_dim, g_dim + (m + 1) * l_dim
+            hyb_c[:, s0:s1] = tgt_c[:, s0:s1]
+        m_s = extract_mesh_mc(inr, src_c, res=112, amp_dtype=amp_dtype)
+        m_t = extract_mesh_mc(inr, tgt_c, res=112, amp_dtype=amp_dtype)
+        m_h = extract_mesh_mc(inr, hyb_c, res=112, amp_dtype=amp_dtype)
+        nch = len(m_h.split(only_watertight=False)) if m_h is not None else 0
+        sp_1c.append(int(nch == 1))
+        sp_meshes.extend([m_s, m_t, m_h])
+        sp_titles.extend([f"Src #{k}", f"Donor #{k+4}", f"Anchor-Swap (c={nch})"])
+
+    sp_fig = os.path.join(figs_dir, "gallery_spatial_anchor_edit.png")
+    save_shaded_gallery(sp_meshes, sp_titles, sp_fig, ncols=3, suptitle=f"Zero-Shot Spatial Anchor Part Editing (Bottom Anchors Swapped) | 1-Comp={100*np.mean(sp_1c):.0f}%")
+
+    # 2. Spectral Soft-Release Editing: lock coarse tokens [0:4] until t_rel=0.45, steer with target caption
+    z_src_all = ((s3_space["va_mu"][:4].float().to(device) - lm) / ls).reshape(4, lt, lc)
+    z_ed = sample_soft_release_edit(
+        model, z_src_all,
+        text_data["va_clip_nat"][4:8], text_data["va_t5_nat"][4:8], text_data["va_m_nat"][4:8],
+        s3_space, lock_tokens=4, t_rel=0.45, steps=60, w_cfg=1.6, seed=42, amp_dtype=amp_dtype,
+    )
+    with torch.no_grad():
+        th_src = s3_space["vae"].decode(z_src_all * ls + lm) * cs + cm
+        th_ed = s3_space["vae"].decode(z_ed * ls + lm) * cs + cm
+
+    sr_meshes, sr_titles, sr_1c = [], [], []
+    for k in range(4):
+        ms = extract_mesh_mc(inr, th_src[k : k + 1], res=112, amp_dtype=amp_dtype)
+        me = extract_mesh_mc(inr, th_ed[k : k + 1], res=112, amp_dtype=amp_dtype)
+        nce = len(me.split(only_watertight=False)) if me is not None else 0
+        sr_1c.append(int(nce == 1))
+        sr_meshes.extend([ms, me])
+        sr_titles.extend([f"Source #{k} (Lock 0:4)", f"Soft-Release -> Prompt #{k+4} (c={nce})"])
+
+    sr_fig = os.path.join(figs_dir, "gallery_spectral_soft_release_edit.png")
+    save_shaded_gallery(sr_meshes, sr_titles, sr_fig, ncols=4, suptitle=f"Zero-Shot Spectral Soft-Release Editing (t_rel=0.45) | 1-Comp={100*np.mean(sr_1c):.0f}%")
+    return {
+        "spatial_swap_1comp_pct": round(100.0 * float(np.mean(sp_1c)), 1),
+        "spectral_soft_release_1comp_pct": round(100.0 * float(np.mean(sr_1c)), 1),
+        "spatial_fig": sp_fig,
+        "spectral_fig": sr_fig,
+    }
+
+
+def _run_hero48_clip_audit(inr, model, win_kw, s3_space, p2_ds, figs_dir, device="cuda", amp_dtype=torch.float16):
+    """12-Archetype Hero 48 CLIP Audit (R@1, R@3, IntraCos diversity, TrainNN latent novelty) + Shaded Gallery."""
+    prompts = [
+        "a wooden dining chair with four straight legs and a slatted backrest",
+        "an ergonomic black office swivel chair with armrests and a five-star wheeled base",
+        "a plush upholstered armchair with thick cushions and wide curved armrests",
+        "a high wooden bar stool with four tall legs and a circular footrest",
+        "a classic wooden rocking chair with curved rockers and a tall spindle back",
+        "a modern folding chair with a slim X-frame metal structure",
+        "a reclining lounge chair with an angled backrest and extended footrest",
+        "a sleek modern cantilevered chair with a continuous curved tubular metal frame",
+        "a wide plush sofa couch with deep seat cushions and low armrests",
+        "a low minimalist wooden bench with a flat rectangular seat and no backrest",
+        "a round tulip pedestal chair with a smooth curved shell seat on a single stem",
+        "a wingback accent chair with high sculpted side wings and four tapered wooden legs",
+    ]
+    short_names = ["Dining", "Swivel", "Armchair", "BarStool", "Rocking", "Folding", "Lounge", "Cantilever", "Sofa", "Bench", "Pedestal", "Wingback"]
+    try:
+        import open_clip
+        from PIL import Image
+        from transformers import AutoTokenizer, T5EncoderModel
+
+        print("[Gate 4 Hero-48] Encoding 12 archetype prompts (OpenCLIP ViT-B-32 + Flan-T5-base)...", flush=True)
+        clip_m, _, clip_pre = open_clip.create_model_and_transforms("ViT-B-32", pretrained="laion2b_s34b_b79k", device=device)
+        clip_m.eval()
+        clip_tok = open_clip.get_tokenizer("ViT-B-32")
+        t5_tok = AutoTokenizer.from_pretrained("google/flan-t5-base")
+        t5_enc = T5EncoderModel.from_pretrained("google/flan-t5-base").to(device).eval()
+
+        with torch.no_grad():
+            txt_c = F.normalize(clip_m.encode_text(clip_tok(prompts).to(device)).float(), dim=-1)
+            toks = t5_tok(prompts, padding="max_length", truncation=True, max_length=72, return_tensors="pt").to(device)
+            t5_h = t5_enc(input_ids=toks["input_ids"], attention_mask=toks["attention_mask"]).last_hidden_state.float()
+            t5_m = toks["attention_mask"].bool()
+
+        # Repeat 4x (48 chairs: 4 seeds per archetype)
+        c48 = txt_c.repeat_interleave(4, dim=0)
+        t48 = t5_h.repeat_interleave(4, dim=0)
+        m48 = t5_m.repeat_interleave(4, dim=0)
+        z48, _ = sample_ode_v4(model, c48, t48, m48, s3_space, steps=60, seed=101, amp_dtype=amp_dtype, **win_kw)
+
+        lt, lc = s3_space["latent_shape"]
+        cm, cs = p2_ds["code_mean"].float().to(device), p2_ds["code_std"].float().clamp_min(1e-5).to(device)
+        lm, ls = s3_space["lat_mean"].float().to(device), s3_space["lat_std"].float().clamp_min(1e-5).to(device)
+        with torch.no_grad():
+            th48 = s3_space["vae"].decode(z48.reshape(-1, lt, lc).to(device) * ls + lm) * cs + cm
+
+        # Anti-memorization: nearest-neighbor L2 distance in standardized latent space + intra-prompt cosine
+        tr_z = ((s3_space["tr_mu"].float() - s3_space["lat_mean"].float()) / s3_space["lat_std"].float().clamp_min(1e-5)).reshape(-1, lt * lc).to(device)
+        g_z = z48.reshape(48, -1).float().to(device)
+        nn_dists = torch.cdist(g_z, tr_z).min(dim=1).values
+        intra_cos = []
+        g_norm = F.normalize(g_z, dim=-1).view(12, 4, -1)
+        for a in range(12):
+            sm = g_norm[a] @ g_norm[a].T
+            intra_cos.append(float((sm.sum() - 4.0) / 12.0))
+
+        # Render 2 views per mesh & score with OpenCLIP image encoder
+        img_embs, hero_meshes, hero_titles, c1_list = [], [], [], []
+        r1_hits, r3_hits = 0, 0
+        for i in range(48):
+            a_idx = i // 4
+            mg = extract_mesh_mc(inr, th48[i : i + 1], res=112, amp_dtype=amp_dtype)
+            nc = len(mg.split(only_watertight=False)) if mg is not None else 0
+            c1_list.append(int(nc == 1))
+            im1 = render_shaded_mesh_pil(mg, img_size=256, azim_deg=-35.0, elev_deg=22.0)
+            im2 = render_shaded_mesh_pil(mg, img_size=256, azim_deg=35.0, elev_deg=22.0)
+            with torch.no_grad():
+                b_im = torch.stack([clip_pre(im1), clip_pre(im2)], dim=0).to(device)
+                ie = F.normalize(clip_m.encode_image(b_im).float().mean(dim=0, keepdim=True), dim=-1)
+                sims = (ie @ txt_c.T).squeeze(0)
+                rank = int((sims > sims[a_idx]).sum().item())
+                r1_hits += int(rank < 1)
+                r3_hits += int(rank < 3)
+            if i % 2 == 0:  # 24-chair clean showcase (2 per archetype)
+                hero_meshes.append(mg)
+                hero_titles.append(f"{short_names[a_idx]} #{i%4} (c={nc}, R={rank+1})")
+
+        hero_fig = os.path.join(figs_dir, "gallery_hero48_archetypes.png")
+        save_shaded_gallery(hero_meshes, hero_titles, hero_fig, ncols=6, suptitle=f"Hero-48 12-Archetype Audit | CLIP R@1={100*r1_hits/48:.1f}% R@3={100*r3_hits/48:.1f}% | 1-Comp={100*np.mean(c1_list):.1f}% | IntraCos={np.mean(intra_cos):.3f}")
+        del clip_m, t5_enc
+        cleanup_gpu()
+        res = {
+            "clip_r1_pct": round(100.0 * r1_hits / 48.0, 2),
+            "clip_r3_pct": round(100.0 * r3_hits / 48.0, 2),
+            "hero48_1comp_pct": round(100.0 * float(np.mean(c1_list)), 1),
+            "intra_prompt_cos": round(float(np.mean(intra_cos)), 4),
+            "train_nn_lat_l2_mean": round(float(nn_dists.mean().item()), 4),
+            "train_nn_lat_l2_min": round(float(nn_dists.min().item()), 4),
+            "fig": hero_fig,
+        }
+        print(f"[Gate 4 Hero-48 CLIP Audit] {json.dumps(res)}", flush=True)
+        return res
+    except Exception as exc:
+        print(f"[Gate 4 Hero-48 WARNING] Skipped CLIP/T5 Hero-48 audit: {exc}", flush=True)
+        return {"skipped": True, "error": str(exc)}
 
 
 def _run_4arm_gauge_proof(inr, p2_ds, va_sh, device="cuda", amp_dtype=torch.float16):
@@ -366,7 +525,11 @@ def main():
         reflow_res[f"nfe_{nfe}"] = m_rf
         print(f"[Gate 4 Reflow-2 NFE={nfe}] {json.dumps(m_rf)}", flush=True)
 
-    # 7. Step 4.4e: 4-Arm Parameter-Matched Gauge-Freedom Proof
+    # 7. Step 4.4d: Zero-Shot Spatial + Spectral Part Editing & Hero-48 CLIP Audit
+    part_edit = _run_part_editing_gallery(inr, model, s3_space, p2_ds, text_data, figs_dir, device=device, amp_dtype=amp_dtype)
+    hero48 = _run_hero48_clip_audit(inr, model, win_kw, s3_space, p2_ds, figs_dir, device=device, amp_dtype=amp_dtype)
+
+    # 8. Step 4.4e: 4-Arm Parameter-Matched Gauge-Freedom Proof
     gauge_4arm = _run_4arm_gauge_proof(inr, p2_ds, va_sh, device=device, amp_dtype=amp_dtype)
 
     full_report = {
@@ -378,6 +541,8 @@ def main():
         "sampler_sweep_128": sweep,
         "pub_3seed_n256_128mc": pub_n256,
         "reflow2": reflow_res,
+        "part_editing": part_edit,
+        "hero48_clip_audit": hero48,
         "gauge_proof_4arm": gauge_4arm,
     }
     out_j = os.path.join(v4_root, "benchmarks", "gate4_full_report.json")

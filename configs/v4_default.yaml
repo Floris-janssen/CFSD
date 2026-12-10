@@ -6,16 +6,16 @@ dataset:
 
 phase1:
   core_mode: "weight_atoms"
-  hidden_dim: 256
-  num_hidden: 4
+  hidden_dim: 320
+  num_hidden: 3
   r_in: 32
-  r_global: 24
+  r_global: 32
   num_anchors: 8
-  r_local: 12
-  k_global: 320
-  k_local: 88
-  omega_global: [2.0, 5.5]
-  omega_local: [5.0, 11.0]
+  r_local: 16
+  k_global: 384
+  k_local: 112
+  omega_global: [2.0, 5.0]
+  omega_local: [4.5, 9.5]
   r_prior: 0.45
   train_subset: 1024
   steps: 10000
@@ -23,19 +23,19 @@ phase1:
   lr_base: 1.5e-3
   lr_frames: 5.0e-3
   lr_codes: 1.0e-2
-  wbase_wd: 0.06
+  wbase_wd: 0.08
   eik_weight: 0.30
-  asym_weight: 1.8
+  asym_weight: 2.5
   code_noise_std: 0.0
 
 phase2:
-  steps: 1400
+  steps: 1600
   batch_chairs: 43
   lr: 1.8e-2
-  asym_weight: 1.8
-  flip_weight: 1.3
-  eik_weight: 0.25
-  reg_weight: 8.0e-3
+  asym_weight: 2.2
+  flip_weight: 1.4
+  eik_weight: 0.22
+  reg_weight: 6.0e-3
   fisher_probes: 8
   fisher_pts: 512
 
