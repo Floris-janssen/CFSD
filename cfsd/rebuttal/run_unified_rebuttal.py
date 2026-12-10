@@ -40,6 +40,7 @@ from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
 from cfsd.trainers.phase3_trainer import train_phase3_v4
 from cfsd.trainers.phase4_trainer import train_stage4a_uncond, train_stage4b_warm_dual
 
+from cfsd.gates.gate4_dit_suite import _run_hero48_clip_audit
 from cfsd.rebuttal.multiview_render import save_10view_audit_sheet, save_method_comparison_grid
 from cfsd.rebuttal.w1_full_eval_and_latency import _eval_codes_all677, extract_mesh_narrowband
 from cfsd.rebuttal.w2_pillar23_ablations import _eval_stage3_variant, _train_stage4b_clip_only
@@ -684,6 +685,19 @@ def main():
         safe_json_save(r51, w5_1_p)
         shutil.copyfile(r51["gallery_fig"], os.path.join(bundle_dir, "gallery_spatial_seam_polish.png"))
         shutil.copyfile(r51["audit10view_fig"], os.path.join(bundle_dir, "audit10view_spatial_seam_polish.png"))
+
+    # Hero-48 OpenCLIP Audit (pure_vc vs interval_apg)
+    w5_h48_p = os.path.join(bundle_dir, "w5_hero48.json")
+    if not os.path.exists(w5_h48_p):
+        h48_dir = os.path.join(reb_dir, "w5_hero48")
+        os.makedirs(h48_dir, exist_ok=True)
+        h48_vc = _run_hero48_clip_audit(inr, model_4b, dict(mode="pure_vc", taper_gamma=0.10), s3_space, p2_ds, h48_dir, device=device, amp_dtype=amp_dtype)
+        if os.path.exists(h48_vc.get("fig", "")):
+            shutil.copyfile(h48_vc["fig"], os.path.join(bundle_dir, "gallery_hero48_pure_vc.png"))
+        h48_apg = _run_hero48_clip_audit(inr, model_4b, dict(mode="interval_apg", w_cfg=1.8, taper_gamma=0.10), s3_space, p2_ds, h48_dir, device=device, amp_dtype=amp_dtype)
+        if os.path.exists(h48_apg.get("fig", "")):
+            shutil.copyfile(h48_apg["fig"], os.path.join(bundle_dir, "gallery_hero48_apg.png"))
+        safe_json_save({"pure_vc": h48_vc, "interval_apg_18": h48_apg}, w5_h48_p)
 
     w5_2_p = os.path.join(bundle_dir, "w5_2_airplanes_e2e.json")
     if not os.path.exists(w5_2_p):
