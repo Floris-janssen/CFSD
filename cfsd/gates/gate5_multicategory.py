@@ -111,16 +111,25 @@ def run_category_proof(category: str, cfg: dict, v4_root: str, device: str, amp_
     init_mean = ck["train_code_mean"].float().to(device)
     w_fros = [round(float(ck["model_state_dict"][f"w_base_{l}"].float().norm().item()), 2) for l in range(inr.num_hidden)]
 
-    # Fit train pilot + 16 unseen val shapes with EXACT same Phase 2 hyperparameters
-    tr_c_list, tr_f_list = [], []
-    BS = int(cfg["phase2"]["batch_chairs"])
-    for st in range(0, len(pack["tr_gt"]), BS):
-        en = min(len(pack["tr_gt"]), st + BS)
-        tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(inr, pack["tr_gt"][st:en], pack["tr_sf"][st:en], pack["tr_un"][st:en], init_mean, cfg["phase2"])
-        tr_c_list.append(tb); tr_f_list.append(fb)
-    tr_c, tr_f = torch.cat(tr_c_list).float(), torch.cat(tr_f_list).float()
+    # Fit train pilot + 16 unseen val shapes with EXACT same Phase 2 hyperparameters (cached to Drive)
+    p2_cache = os.path.join(cat_dir, f"p2_pilot_{category}.pt")
+    if os.path.exists(p2_cache):
+        pc = safe_load(p2_cache)
+        tr_c, tr_f, va_c, va_eik = pc["tr_c"].float(), pc["tr_f"].float(), pc["va_c"].float(), pc["va_eik"].float()
+        print(f"  [{category} P2] Reused cached P2 pilot ({len(tr_c)} train + {len(va_c)} val)", flush=True)
+    else:
+        tr_c_list, tr_f_list = [], []
+        BS = int(cfg["phase2"]["batch_chairs"])
+        for st in range(0, len(pack["tr_gt"]), BS):
+            en = min(len(pack["tr_gt"]), st + BS)
+            tb, fb, _, _, eb = fit_batch_cores_and_fp32_fisher(inr, pack["tr_gt"][st:en], pack["tr_sf"][st:en], pack["tr_un"][st:en], init_mean, cfg["phase2"])
+            tr_c_list.append(tb); tr_f_list.append(fb)
+            print(f"  [{category} P2] Fitted train {en}/{len(pack['tr_gt'])} | Eik={eb.mean():.4f}", flush=True)
+        tr_c, tr_f = torch.cat(tr_c_list).float(), torch.cat(tr_f_list).float()
 
-    va_c, _, _, _, va_eik = fit_batch_cores_and_fp32_fisher(inr, pack["va_gt"], pack["va_sf"], pack["va_un"], init_mean, cfg["phase2"], compute_fisher=False)
+        va_c, _, _, _, va_eik = fit_batch_cores_and_fp32_fisher(inr, pack["va_gt"], pack["va_sf"], pack["va_un"], init_mean, cfg["phase2"], compute_fisher=False)
+        print(f"  [{category} P2] Fitted {len(va_c)} unseen val shapes | Eik={va_eik.mean():.4f}", flush=True)
+        safe_torch_save({"tr_c": tr_c.half(), "tr_f": tr_f.float(), "va_c": va_c.half(), "va_eik": va_eik.float()}, p2_cache)
     va_c_d = va_c.to(device)
 
     # Zero-VAE Fisher-SVD Projection Floor (k = min(256, n_train - 32) on 320-shape pilot)
