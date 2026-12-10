@@ -1029,15 +1029,46 @@ def main():
     print("================ KT-1: CIFAR-10 2D MODALITY-AGNOSTIC KILL-TEST ================", flush=True)
     print(f"Device: {torch.cuda.get_device_name(0) if device=='cuda' else 'CPU'}", flush=True)
 
-    # Load full CIFAR-10 (50,000 train + 10,000 test)
-    ds_tr = torchvision.datasets.CIFAR10(root=os.path.join(args.work_dir, "cifar10"), train=True, download=True, transform=T.ToTensor())
-    ds_te = torchvision.datasets.CIFAR10(root=os.path.join(args.work_dir, "cifar10"), train=False, download=True, transform=T.ToTensor())
+    # Load full CIFAR-10 (50,000 train + 10,000 test) fast via HuggingFace parquet (200 MB/s vs slow toronto.edu)
+    def load_cifar10_fast(cache_dir: str):
+        os.makedirs(cache_dir, exist_ok=True)
+        npz_cache = os.path.join(cache_dir, "cifar10_cached.pt")
+        if os.path.exists(npz_cache):
+            d = torch.load(npz_cache, map_location="cpu", weights_only=False)
+            return d["train_imgs"], d["train_labels"], d["test_imgs"], d["test_labels"]
+        try:
+            import io
+            from PIL import Image
+            import pyarrow.parquet as pq
+            from huggingface_hub import hf_hub_download
+            print("  Downloading uoft-cs/cifar10 parquet from HuggingFace...", flush=True)
+            tr_p = hf_hub_download(repo_id="uoft-cs/cifar10", repo_type="dataset", filename="plain_text/train-00000-of-00001.parquet")
+            te_p = hf_hub_download(repo_id="uoft-cs/cifar10", repo_type="dataset", filename="plain_text/test-00000-of-00001.parquet")
+            def _parse(pq_path):
+                tbl = pq.read_table(pq_path)
+                img_col = tbl["img"].to_pylist()
+                lbl_col = tbl["label"].to_pylist()
+                arr = np.empty((len(img_col), 32, 32, 3), dtype=np.uint8)
+                for i, item in enumerate(img_col):
+                    b = item["bytes"] if isinstance(item, dict) else item
+                    arr[i] = np.asarray(Image.open(io.BytesIO(b)).convert("RGB"), dtype=np.uint8)
+                return torch.from_numpy(arr).float().div_(255.0).reshape(-1, 1024, 3), torch.tensor(lbl_col, dtype=torch.long)
+            tr_x, tr_y = _parse(tr_p)
+            te_x, te_y = _parse(te_p)
+            torch.save({"train_imgs": tr_x, "train_labels": tr_y, "test_imgs": te_x, "test_labels": te_y}, npz_cache)
+            print(f"  Loaded CIFAR-10 via HF: train={tuple(tr_x.shape)}, test={tuple(te_x.shape)}", flush=True)
+            return tr_x, tr_y, te_x, te_y
+        except Exception as e:
+            print(f"  HF CIFAR-10 load failed ({e}), falling back to torchvision...", flush=True)
+            ds_tr = torchvision.datasets.CIFAR10(root=cache_dir, train=True, download=True, transform=T.ToTensor())
+            ds_te = torchvision.datasets.CIFAR10(root=cache_dir, train=False, download=True, transform=T.ToTensor())
+            tr_x = torch.from_numpy(ds_tr.data).float().div_(255.0).reshape(-1, 1024, 3)
+            tr_y = torch.tensor(ds_tr.targets, dtype=torch.long)
+            te_x = torch.from_numpy(ds_te.data).float().div_(255.0).reshape(-1, 1024, 3)
+            te_y = torch.tensor(ds_te.targets, dtype=torch.long)
+            return tr_x, tr_y, te_x, te_y
 
-    # Convert to (N, 1024, 3) float32 in [0, 1]
-    train_imgs = torch.from_numpy(ds_tr.data).float().div_(255.0).reshape(-1, 1024, 3)
-    train_labels = torch.tensor(ds_tr.targets, dtype=torch.long)
-    test_imgs = torch.from_numpy(ds_te.data).float().div_(255.0).reshape(-1, 1024, 3)
-    test_labels = torch.tensor(ds_te.targets, dtype=torch.long)
+    train_imgs, train_labels, test_imgs, test_labels = load_cifar10_fast(os.path.join(args.work_dir, "cifar10"))
     coords = make_2d_grid(32, device=device)
 
     models_cfg = {
