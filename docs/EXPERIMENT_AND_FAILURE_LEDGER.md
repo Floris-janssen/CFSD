@@ -213,3 +213,16 @@
 - **Probe (`task-485`):** `phase2: lr=1.5e-2, eik=0.35, reg=2e-2, asym=2.2, flip=1.5` gave `Val16 = 79.10%`, `Val32 = 79.29%`, `Clean1C = 81.2%`, `Noise15_1C = 68.8%`, `MidEik = 0.1896`, `RMS = 0.534`.
 - **Mathematical Diagnosis:** `wbase_wd=0.16` over-shrank `w_base_fro` to `8.83` (costing ~2.4 pts of `F@1%` vs Try 15's `82.45%`), while `lr_codes=1.5e-2` inflated `RMS` to `0.567` (vs Try 10's `0.384`, which hit `81.2%/75%/75%` noise 1-Comp). Furthermore, 3 hidden layers at `D=256` capped even v3's `7,441-D` global INR at `82.87%` on `Val[:16]`.
 - **Action Taken (Try 17):** Increase depth to **`num_hidden = 4`** inside the **exact same `1,024-D` `weight_atoms` budget** (`k_global=320, k_local=88`), `0.35` damped residual skip, `wbase_wd=0.09`, `lr_codes=1.0e-2` + tight global-first code prior (`2e-4` / `6e-4` -> `RMS ~ 0.38`), `asym=1.8, flip=1.3`.
+
+---
+
+### Try 17 — Gate 1: 4-Layer `1,024-D` `weight_atoms` + `0.35` Skip (`f395344`) — **FAILED ON NOISE15 (RESIDUAL SINE-LEAK PROOF) [KEY ABLATION]**
+- **Hardware:** NVIDIA L4 (`sm_89`), ~14m (`pilot_steps=10000`, 1,024 chairs).
+- **Gate 1 Metrics:**
+  - **`w_base_fro = [10.56, 9.50, 6.59, 6.44]`** (`spec_norms = [4.506, 4.963, 2.157, 1.126]`) — **PASS**
+  - `max_qr_ortho_err = 8e-7`, `frob_isometry_rel_err = 0.0` — **PASS**
+  - **`locality_leak_ratio = 0.0247`** (2.47%!), `midpoint_wt = 100.0%`, **`midpoint_eikmae = 0.1966`** ($< 0.22$) — **PASS**
+  - **`unseen16_clean_f1_pct = 80.82%`** (`uCD2 = 0.000151`, new best with tapering `w_bases`!), **`noise15_f1_pct = 75.76%`**!
+  - `clean_1comp = 56.2%` (`mc = 3.562`), `noise15_1comp = 62.5%` (**FAIL** `< 70%`, `mc = 2.188`).
+- **Mathematical Diagnosis:** Across all 3 residual-skip tries (Tries 15, 16, 17), skipping raw layer-0 sinusoids `h^(0) = sin(omega * y_in)` forward into `h^(L)` leaked periodic sine ripples into the zero-level set (`mc = 2.06–3.56`, `Noise15_1C = 56–62.5%`), whereas non-residual SiLU layers (Tries 10–11) filtered out all ripples (`mc = 1.38–1.50`, `Noise15_1C = 75–87.5%`).
+- **Action Taken (Try 18):** Remove the raw-sine skip (`h = F.silu(...)`) while keeping **4 hidden layers + anti-bloat (`asym=1.8/1.3`) + bounded Gaussian anchors (`sigma ∈ [0.16, 0.36]`) + `1,024-D` Frobenius-isometric `weight_atoms`**, and trim `wbase_wd` slightly (`0.09 -> 0.06`) so 4 non-residual layers retain full `w_base_fro ~ [11, 9, 7, 5]` expressivity.
