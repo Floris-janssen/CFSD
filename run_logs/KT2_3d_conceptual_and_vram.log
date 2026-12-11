@@ -1,0 +1,41 @@
+================ KT-2: 3D CONCEPTUAL BASELINES (STOP C-1 / C-2) & VRAM ================
+Loaded train=1024 chairs, untouched test=64 chairs.
+
+--- [Arm 1] Weight-Atoms 1,792-D (Existing 12k Phase 1 ckpt) ---
+  [KT-2 WA-1792 (N=64, 128^3)] F@1%=90.16% IoU=79.6% 1C=65.62% | Mid1C=56.2% MidEik=0.1852 Defect=0.0
+
+--- [TODO-1] Peak VRAM & E2E 128^3 MC Latency Benchmark ---
+  [TODO-1 VRAM & Latency] NB_VRAM=0.4666GB Dense_VRAM=0.2531GB | NB_E2E=133.9ms (15.9% pts, F@1%=90.94%) vs Dense_E2E=471.46ms (F@1%=90.94%)
+
+--- [Arm 2] Stop C-1 ([TODO-11]): Spatial Feature-Concatenation 1,792-D ---
+  [FeatConcat-1792 P1] step   500/12000 | ZeroL1=0.03075 SurfL1=0.05060 | Eik=0.5258 | 0.40m
+  [FeatConcat-1792 P1] step  2000/12000 | ZeroL1=0.02330 SurfL1=0.03773 | Eik=0.4023 | 1.59m
+  [FeatConcat-1792 P1] step  4000/12000 | ZeroL1=0.01954 SurfL1=0.03016 | Eik=0.2791 | 3.18m
+  [FeatConcat-1792 P1] step  6000/12000 | ZeroL1=0.01529 SurfL1=0.02286 | Eik=0.1941 | 4.77m
+  [FeatConcat-1792 P1] step  8000/12000 | ZeroL1=0.01082 SurfL1=0.01600 | Eik=0.1451 | 6.36m
+  [FeatConcat-1792 P1] step 10000/12000 | ZeroL1=0.00771 SurfL1=0.01146 | Eik=0.1227 | 7.96m
+  [FeatConcat-1792 P1] step 12000/12000 | ZeroL1=0.00602 SurfL1=0.00900 | Eik=0.1117 | 9.55m
+  [KT-2 FeatConcat-1792 (N=64, 128^3)] F@1%=87.29% IoU=77.71% 1C=65.62% | Mid1C=62.5% MidEik=0.1567 Defect=0.0
+
+--- [Arm 3] Stop C-2 ([TODO-6]): Pretrained Bilinear mLoRA-Asym 1,792-D ---
+  [mLoRA-Asym-1792 P1] step   500/12000 | ZeroL1=0.03131 SurfL1=0.05209 | Eik=0.5316 | 0.83m
+  [mLoRA-Asym-1792 P1] step  2000/12000 | ZeroL1=0.01717 SurfL1=0.03104 | Eik=0.4291 | 3.33m
+  [mLoRA-Asym-1792 P1] step  4000/12000 | ZeroL1=0.01306 SurfL1=0.02212 | Eik=0.2830 | 6.66m
+  [mLoRA-Asym-1792 P1] step  6000/12000 | ZeroL1=0.01077 SurfL1=0.01673 | Eik=0.1898 | 9.99m
+  [mLoRA-Asym-1792 P1] step  8000/12000 | ZeroL1=0.00842 SurfL1=0.01282 | Eik=0.1548 | 13.32m
+  [mLoRA-Asym-1792 P1] step 10000/12000 | ZeroL1=0.00673 SurfL1=0.01022 | Eik=0.1383 | 16.65m
+  [mLoRA-Asym-1792 P1] step 12000/12000 | ZeroL1=0.00588 SurfL1=0.00900 | Eik=0.1312 | 19.99m
+  [KT-2 mLoRA-Asym-1792 (N=64, 128^3)] F@1%=89.13% IoU=78.38% 1C=71.88% | Mid1C=65.6% MidEik=0.2168 Defect=0.643
+
+--- Generating Strict 10-View & Side-by-Side 3D Visual Audits ---
+[RUN_LOG SAVED] /content/work/run_logs/20261211_045257_KT2_3d_conceptual_and_vram.json (peak_vram=2.896 GB, wall=2647.31s)
+
+================ KT-2 SUMMARY VERDICTS ================
+{
+  "stop_c1_3d_triggered": false,
+  "f1_delta_wa_minus_fc": 2.87,
+  "stop_c2_3d_triggered": false,
+  "f1_delta_wa_minus_mlora": 1.03,
+  "midpoint_eik_ratio_mlora_over_wa": 1.171,
+  "vram_under_2_5gb_pass": true
+}

@@ -1,7 +1,7 @@
 {
   "plan_source": "option_a_master_plan_iclr_neurips_main_track.md",
-  "last_updated": "2026-12-11T05:09:30+01:00",
-  "current_week": "Completed: KT-1 (CIFAR-10 2D)",
+  "last_updated": "2026-12-11T05:53:43+01:00",
+  "current_week": "Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM)",
   "phase0_kill_tests": {
     "full_677_p2_f1_pct": {
       "target_tmlr": 88.0,
@@ -35,8 +35,8 @@
     "chunked_inference_peak_vram_gb": {
       "target_tmlr": 4.0,
       "target_iclr": 2.5,
-      "actual": null,
-      "log_ref": null
+      "actual": 0.4666,
+      "log_ref": "LATEST_KT2_3d_conceptual_and_vram.json"
     }
   },
   "pillar1_reconstruction": {
@@ -68,8 +68,8 @@
     },
     "midpoint_eikmae_vs_matched_mlora": {
       "target_iclr": 0.18,
-      "actual": null,
-      "log_ref": null
+      "actual": 0.1852,
+      "log_ref": "LATEST_KT2_3d_conceptual_and_vram.json"
     }
   },
   "pillar2_discriminative": {
@@ -137,7 +137,7 @@
     "stop_a2_3d_gen_ceiling": "PENDING",
     "stop_b1_prune_stage2_vae": "PENDING",
     "stop_b2_prune_fisher_df": "2D:PASS",
-    "stop_c1_feature_concat_parity": "2D:PASS",
-    "stop_c2_matched_mlora_parity": "2D:PASS"
+    "stop_c1_feature_concat_parity": "2D:PASS | 3D:PASS",
+    "stop_c2_matched_mlora_parity": "2D:PASS | 3D:PASS"
   }
 }

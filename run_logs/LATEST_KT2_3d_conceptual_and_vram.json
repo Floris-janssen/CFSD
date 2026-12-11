@@ -1,0 +1,182 @@
+{
+  "run_id": "3d_conceptual_and_vram",
+  "week_tag": "KT2",
+  "timestamp_utc": "2026-12-11T04:52:57.858733Z",
+  "git_commit": "a749bf3",
+  "gpu_name": "NVIDIA L4",
+  "peak_vram_gb": 2.896,
+  "wall_clock_sec": 2647.31,
+  "split_name": "shapenetsdf_chair_test_0_64",
+  "eval_n": 64,
+  "command": "/content/cfsd-v4/cfsd/option_a/kt2_3d_conceptual_and_vram.py --data_dir /content/work/data_cache/chair --wa_p1_ckpt /content/work/rebuttal_v5/stage0_cfsd_v4/phase1_cfsd_v4.pt --work_dir /content/work/option_a_kt2 --run_logs_dir /content/work/run_logs",
+  "metrics": {
+    "wa_1792": {
+      "n_test": 64,
+      "f1_pct": 90.16,
+      "f1_std": 6.94,
+      "ucd2": 0.000118,
+      "iou_pct": 79.6,
+      "single_comp_pct": 65.62,
+      "mean_components": 2.547,
+      "surface_eikmae": 0.1243,
+      "eff_rank": 49.15,
+      "midpoint_wt_pct": 100.0,
+      "midpoint_1comp_pct": 56.2,
+      "midpoint_eikmae": 0.1852,
+      "weight_midpoint_rel_defect": 0.0,
+      "per_shape_f1_first8": [
+        89.2,
+        65.0,
+        95.5,
+        90.5,
+        95.8,
+        95.9,
+        95.4,
+        92.0
+      ],
+      "per_shape_nc_first8": [
+        2,
+        4,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_mid_eik_first6": [
+        0.207,
+        0.304,
+        0.105,
+        0.291,
+        0.157,
+        0.154
+      ],
+      "p2_fit_sec_64": 309.56
+    },
+    "feat_concat_1792": {
+      "n_test": 64,
+      "f1_pct": 87.29,
+      "f1_std": 8.71,
+      "ucd2": 0.000173,
+      "iou_pct": 77.71,
+      "single_comp_pct": 65.62,
+      "mean_components": 2.625,
+      "surface_eikmae": 0.132,
+      "eff_rank": 47.93,
+      "midpoint_wt_pct": 100.0,
+      "midpoint_1comp_pct": 62.5,
+      "midpoint_eikmae": 0.1567,
+      "weight_midpoint_rel_defect": 0.0,
+      "per_shape_f1_first8": [
+        89.4,
+        70.3,
+        94.5,
+        91.1,
+        94.9,
+        93.4,
+        94.9,
+        91.1
+      ],
+      "per_shape_nc_first8": [
+        2,
+        5,
+        1,
+        1,
+        1,
+        1,
+        1,
+        5
+      ],
+      "per_mid_eik_first6": [
+        0.215,
+        0.264,
+        0.073,
+        0.183,
+        0.116,
+        0.141
+      ],
+      "p1_wall_sec": 572.71,
+      "p1_peak_vram_gb": 1.8787,
+      "p2_fit_sec_64": 148.1
+    },
+    "mlora_asym_1792": {
+      "n_test": 64,
+      "f1_pct": 89.13,
+      "f1_std": 7.75,
+      "ucd2": 0.000135,
+      "iou_pct": 78.38,
+      "single_comp_pct": 71.88,
+      "mean_components": 2.094,
+      "surface_eikmae": 0.1391,
+      "eff_rank": 54.31,
+      "midpoint_wt_pct": 100.0,
+      "midpoint_1comp_pct": 65.6,
+      "midpoint_eikmae": 0.2168,
+      "weight_midpoint_rel_defect": 0.643,
+      "per_shape_f1_first8": [
+        89.2,
+        64.9,
+        96.3,
+        90.6,
+        94.9,
+        96.7,
+        95.3,
+        92.4
+      ],
+      "per_shape_nc_first8": [
+        2,
+        9,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "per_mid_eik_first6": [
+        0.265,
+        0.32,
+        0.171,
+        0.293,
+        0.143,
+        0.165
+      ],
+      "p1_wall_sec": 1199.17,
+      "p1_peak_vram_gb": 2.6356,
+      "p2_fit_sec_64": 307.84
+    },
+    "todo1_vram_and_latency": {
+      "phase2_fit_B16_peak_vram_gb": 0.7126,
+      "phase2_fit_B64_peak_vram_gb": 2.7041,
+      "infer_narrowband_128_peak_vram_gb": 0.4666,
+      "infer_dense_128_chunk32k_peak_vram_gb": 0.2531,
+      "narrowband_128_grid_ms": 88.95,
+      "narrowband_128_mc_ms": 44.95,
+      "narrowband_128_e2e_ms": 133.9,
+      "narrowband_128_eval_frac": 0.1587,
+      "narrowband_128_f1_pct": 90.94,
+      "dense_128_grid_ms": 426.7,
+      "dense_128_mc_ms": 44.76,
+      "dense_128_e2e_ms": 471.46,
+      "dense_128_f1_pct": 90.94,
+      "narrowband_vs_dense_f1_delta": 0.008,
+      "vram_under_2_5gb_pass": true
+    },
+    "verdicts": {
+      "stop_c1_3d_triggered": false,
+      "f1_delta_wa_minus_fc": 2.87,
+      "stop_c2_3d_triggered": false,
+      "f1_delta_wa_minus_mlora": 1.03,
+      "midpoint_eik_ratio_mlora_over_wa": 1.171,
+      "vram_under_2_5gb_pass": true
+    },
+    "visual_audits": {
+      "recon_grid": "/content/work/run_logs/visual_audits/kt2_3d_recon_comparison_grid.png",
+      "mid_grid": "/content/work/run_logs/visual_audits/kt2_3d_midpoint_comparison_grid.png",
+      "wa_10v": "/content/work/run_logs/visual_audits/kt2_3d_wa1792_10view.png",
+      "fc_10v": "/content/work/run_logs/visual_audits/kt2_3d_featconcat_10view.png",
+      "ml_10v": "/content/work/run_logs/visual_audits/kt2_3d_mlora_10view.png"
+    }
+  }
+}

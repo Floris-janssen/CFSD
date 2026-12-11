@@ -1,8 +1,8 @@
 # Option A Progress Dashboard (Live Target vs. Actual Tracker)
 
 **Master Plan:** `option_a_master_plan_iclr_neurips_main_track.md`
-**Last Updated:** `2026-12-11T05:09:30+01:00`
-**Status:** `Completed: KT-1 (CIFAR-10 2D)`
+**Last Updated:** `2026-12-11T05:53:43+01:00`
+**Status:** `Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM)`
 **Lean 4 Status:** PERMANENTLY EXCLUDED
 **Purity Rule:** 100% Unconditional (Zero Flan-T5, Zero OpenCLIP, Zero APG, Zero Composite Quality Score)
 
@@ -16,8 +16,8 @@
 | **Stop A-2 (3D Gen Gate)** | Chairs 3-seed `N=256` `128^3` `< 65.0%` 1-Comp OR `> 60.0%` 1-NNA | **PENDING** |
 | **Stop B-1 (Prune VAE)** | Direct 512-D WA within `<= 1.0 pt` F@1% & `<= 2.0 pts` gen | **PENDING** |
 | **Stop B-2 (Prune D_F)** | Unweighted `D_F=I` within `<= 0.5 pt` F@1% & `<= 0.3 dB` PSNR | **2D:PASS** |
-| **Stop C-1 (Feature Concat)** | Spatial Feature-Concat within `<= 1.0 pt` 3D / `<= 0.5 dB` 2D / `<= 1.0%` acc | **2D:PASS** |
-| **Stop C-2 (Matched mLoRA)** | Pretrained Bilinear `mLoRA-Asym` within `1.2x` Midpoint & equal recon | **2D:PASS** |
+| **Stop C-1 (Feature Concat)** | Spatial Feature-Concat within `<= 1.0 pt` 3D / `<= 0.5 dB` 2D / `<= 1.0%` acc | **2D:PASS | 3D:PASS** |
+| **Stop C-2 (Matched mLoRA)** | Pretrained Bilinear `mLoRA-Asym` within `1.2x` Midpoint & equal recon | **2D:PASS | 3D:PASS** |
 
 ---
 
@@ -30,7 +30,7 @@
 | Full `N=677` Uncond Stage 2 VAE F@1% | >= 82.0% | >= 85.0% | — | `None` |
 | Stage 2 VAE vs Direct 512-D WA gain | Prune if <= 1.0 pt | >= +2.5 pts | — | `None` |
 | Gauss-Newton `D_F` vs `D_F=I` F@1% gain | Prune if <= 0.5 pt | >= +2.0 pts | — | `None` |
-| Chunked Uncond Inference Peak VRAM | < 4.0 GB | < 2.5 GB | — | `None` |
+| Chunked Uncond Inference Peak VRAM | < 4.0 GB | < 2.5 GB | **0.4666 GB** | `LATEST_KT2_3d_conceptual_and_vram.json` |
 
 ---
 
@@ -43,7 +43,7 @@
 | **Pillar 1 (2D)** | CelebA-64 Test PSNR (1,024-D WA) | >= 29.0 dB | — | `None` |
 | **Pillar 1 (3D)** | ShapeNet Chairs `N=677` F@1% | >= 85.0% | — | `None` |
 | **Pillar 1 (3D)** | ShapeNet 5-Class Mean P2 F@1% | >= 85.0% | — | `None` |
-| **Pillar 1 (3D)** | Midpoint EikMAE (`test[0:64]`, vs matched mLoRA) | <= 0.18 | — | `None` |
+| **Pillar 1 (3D)** | Midpoint EikMAE (`test[0:64]`, vs matched mLoRA) | <= 0.18 | **0.1852** | `LATEST_KT2_3d_conceptual_and_vram.json` |
 | **Pillar 2 (2D)** | CIFAR-10 Linear Probe (50k -> 10k) | >= 72.0% (Stop < 68) | **46.28%** | `LATEST_KT1_cifar10_2d_killtest.json` |
 | **Pillar 2 (2D)** | CIFAR-10 2-Layer MLP Probe (50k -> 10k) | >= 78.0% | **59.92%** | `LATEST_KT1_cifar10_2d_killtest.json` |
 | **Pillar 2 (2D)** | CelebA-64 40-Attribute Linear Probe | >= 88.0% | — | `None` |
