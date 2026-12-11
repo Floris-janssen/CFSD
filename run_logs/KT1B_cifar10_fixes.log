@@ -1,0 +1,23 @@
+================ KT-1B: 2D SPATIAL 3x3 PROBES & SEMI-WHITENED 1D DiT FID ================
+  [KT-1B Spatial 3x3 Grid Probe wa_1024] Test Acc = 59.13%
+  [KT-1B Spatial 3x3 Grid Probe wa_512] Test Acc = 60.10%
+  [KT-1B Spatial 3x3 Grid Probe feat_concat_1024] Test Acc = 58.56%
+  [KT-1B Spatial 3x3 Grid Probe mlora_asym_1024] Test Acc = 41.23%
+
+--- Semi-Whitened (p=0.50) 2D Uncond 1D DiT + Reflow-2 on cached wa_512 ---
+  [KT-1B SemiWhite DiT] step  7000/20000 | loss=1.6647 | 298.4s
+  [KT-1B SemiWhite DiT] step 14000/20000 | loss=1.6088 | 597.0s
+  [KT-1B SemiWhite DiT] step 20000/20000 | loss=1.6179 | 852.8s
+  [KT-1B Semi-Whitened 10k FID] Teacher(59 NFE)=109.75 | Reflow-2(4 NFE)=111.53
+[RUN_LOG SAVED] /content/work/run_logs/20261211_101233_KT1B_cifar10_spatial_probe_and_semiwhite_fid.json (peak_vram=4.3955 GB, wall=1430.56s)
+{
+  "spatial_3x3_grid_probe_acc_pct": {
+    "wa_1024": 59.13,
+    "wa_512": 60.1,
+    "feat_concat_1024": 58.56,
+    "mlora_asym_1024": 41.23
+  },
+  "semiwhite_fid_10k_teacher_59nfe": 109.755,
+  "semiwhite_fid_10k_reflow2_4nfe": 111.535,
+  "visual_grid": "/content/work/run_logs/visual_audits/kt1b_cifar10_semiwhite_gen_grid.png"
+}

@@ -1,8 +1,8 @@
 # Option A Progress Dashboard (Live Target vs. Actual Tracker)
 
 **Master Plan:** `option_a_master_plan_iclr_neurips_main_track.md`
-**Last Updated:** `2026-12-11T10:48:50+01:00`
-**Status:** `Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM), KT-3 (Full 677 & Stop B-1/B-2)`
+**Last Updated:** `2026-12-11T12:13:46+01:00`
+**Status:** `Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM), KT-3 (Full 677 & Stop B-1/B-2), KT-4 (3D Uncond Gen & Seam Polish)`
 **Lean 4 Status:** PERMANENTLY EXCLUDED
 **Purity Rule:** 100% Unconditional (Zero Flan-T5, Zero OpenCLIP, Zero APG, Zero Composite Quality Score)
 
@@ -13,7 +13,7 @@
 | Stop ID | Trigger Criterion | Status / Verdict |
 |---|---|---|
 | **Stop A-1 (2D Gate)** | CIFAR-10 1,024-D WA `< 28.0 dB` PSNR OR `< 68.0%` acc | **TRIGGERED** |
-| **Stop A-2 (3D Gen Gate)** | Chairs 3-seed `N=256` `128^3` `< 65.0%` 1-Comp OR `> 60.0%` 1-NNA | **PENDING** |
+| **Stop A-2 (3D Gen Gate)** | Chairs 3-seed `N=256` `128^3` `< 65.0%` 1-Comp OR `> 60.0%` 1-NNA | **BORDERLINE (65-70%)** |
 | **Stop B-1 (Prune VAE)** | Direct 512-D WA within `<= 1.0 pt` F@1% & `<= 2.0 pts` gen | **PASS (KEEP VAE)** |
 | **Stop B-2 (Prune D_F)** | Unweighted `D_F=I` within `<= 0.5 pt` F@1% & `<= 0.3 dB` PSNR | **2D:PASS | 3D:PASS (KEEP D_F)** |
 | **Stop C-1 (Feature Concat)** | Spatial Feature-Concat within `<= 1.0 pt` 3D / `<= 0.5 dB` 2D / `<= 1.0%` acc | **2D:PASS | 3D:PASS** |
@@ -50,7 +50,7 @@
 | **Pillar 2 (3D)** | ShapeNet 5-Class Linear/MLP Probe | >= 90.0% | — | `None` |
 | **Pillar 3 (2D)** | CIFAR-10 Uncond 10k FID (Teacher 59 NFE) | <= 25.0 | **112.103** | `LATEST_KT1_cifar10_2d_killtest.json` |
 | **Pillar 3 (2D)** | CIFAR-10 Uncond 10k FID (Reflow-2 4 NFE) | <= 28.0 | **117.217** | `LATEST_KT1_cifar10_2d_killtest.json` |
-| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-NNA | 47.0 - 55.0% | — | `None` |
-| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` COV | >= 50.0% | — | `None` |
-| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-Comp% | >= 70.0% (Stop < 65) | — | `None` |
-| **Pillar 3 (3D)** | Chairs 3D Anchor Swap + 30-Step Seam Polish 1-Comp% | >= 50.0% | — | `None` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-NNA | 47.0 - 55.0% | **58.46%** | `LATEST_KT4_3d_uncond_gen_and_seam.json` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` COV | >= 50.0% | **48.31%** | `LATEST_KT4_3d_uncond_gen_and_seam.json` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-Comp% | >= 70.0% (Stop < 65) | **79.43%** | `LATEST_KT4_3d_uncond_gen_and_seam.json` |
+| **Pillar 3 (3D)** | Chairs 3D Anchor Swap + 30-Step Seam Polish 1-Comp% | >= 50.0% | **62.5%** | `LATEST_KT4_3d_uncond_gen_and_seam.json` |

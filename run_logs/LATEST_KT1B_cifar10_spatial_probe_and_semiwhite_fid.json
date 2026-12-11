@@ -1,0 +1,23 @@
+{
+  "run_id": "cifar10_spatial_probe_and_semiwhite_fid",
+  "week_tag": "KT1B",
+  "timestamp_utc": "2026-12-11T10:12:33.202271Z",
+  "git_commit": "6737203",
+  "gpu_name": "NVIDIA L4",
+  "peak_vram_gb": 4.3955,
+  "wall_clock_sec": 1430.56,
+  "split_name": "cifar10_50k_10k",
+  "eval_n": 10000,
+  "command": "/content/cfsd-v4/cfsd/option_a/kt1b_2d_spatial_probe_and_semiwhite_dit.py --kt1_dir /content/work/option_a_kt1 --run_logs_dir /content/work/run_logs --dit_steps 20000 --reflow_steps 8000",
+  "metrics": {
+    "spatial_3x3_grid_probe_acc_pct": {
+      "wa_1024": 59.13,
+      "wa_512": 60.1,
+      "feat_concat_1024": 58.56,
+      "mlora_asym_1024": 41.23
+    },
+    "semiwhite_fid_10k_teacher_59nfe": 109.755,
+    "semiwhite_fid_10k_reflow2_4nfe": 111.535,
+    "visual_grid": "/content/work/run_logs/visual_audits/kt1b_cifar10_semiwhite_gen_grid.png"
+  }
+}

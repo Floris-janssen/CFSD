@@ -1,0 +1,46 @@
+================ KT-4: 3D UNCOND GEN PUSH (STOP A-2) + REFLOW-2 + SEAM POLISH ================
+Using pipeline_override: winner=direct_wa512_novae
+  [Phase 2] Loaded cached dataset: /content/work/option_a_kt3/p2_direct_wa512/p2_dataset_tr8sh_allval.pt
+  [KT-4 Uncond 12L DiT (direct_wa512_novae)] step  9000/20000 | loss=0.0495 | 438.1s
+  [KT-4 Uncond 12L DiT (direct_wa512_novae)] step 18000/20000 | loss=0.0259 | 879.1s
+  [KT-4 Uncond 12L DiT (direct_wa512_novae)] step 20000/20000 | loss=0.0239 | 978.8s
+
+--- Evaluating Unconditional Teacher (59 NFE) on 3-Seed N=256 (128^3 MC) ---
+  [Teacher-59NFE s=101] 1-NNA=57.42% COV=48.05% MMD=10.0385 JSD=0.02113 1C=80.08% (99%area=91.8%) Eik=0.1362
+  [Teacher-59NFE s=202] 1-NNA=59.18% COV=49.22% MMD=10.326 JSD=0.02051 1C=83.98% (99%area=96.48%) Eik=0.1465
+  [Teacher-59NFE s=303] 1-NNA=58.79% COV=47.66% MMD=10.0382 JSD=0.02055 1C=74.22% (99%area=90.23%) Eik=0.1478
+
+--- Training Unconditional 2-Rectified Flow (20,000 exact paired trajectories) ---
+  [KT-4 Reflow-2] step  6000/8000 | loss=0.0223
+  [KT-4 Reflow-2] step  8000/8000 | loss=0.0138
+  [Reflow2-2NFE s=101] 1-NNA=62.89% COV=45.7% MMD=9.7936 JSD=0.02277 1C=80.08% (99%area=91.02%) Eik=0.1324
+  [Reflow2-2NFE s=202] 1-NNA=65.23% COV=41.8% MMD=10.2174 JSD=0.02489 1C=81.64% (99%area=92.19%) Eik=0.1359
+  [Reflow2-2NFE s=303] 1-NNA=64.45% COV=41.41% MMD=10.3205 JSD=0.0261 1C=83.59% (99%area=94.14%) Eik=0.1241
+  [Reflow2-4NFE s=101] 1-NNA=62.11% COV=45.7% MMD=9.84 JSD=0.02157 1C=82.03% (99%area=92.19%) Eik=0.1345
+  [Reflow2-4NFE s=202] 1-NNA=61.33% COV=41.41% MMD=10.2543 JSD=0.02354 1C=85.94% (99%area=93.75%) Eik=0.1369
+  [Reflow2-4NFE s=303] 1-NNA=63.09% COV=46.48% MMD=10.2017 JSD=0.02344 1C=80.47% (99%area=94.14%) Eik=0.1192
+  [Reflow2-8NFE s=101] 1-NNA=60.16% COV=46.09% MMD=9.8751 JSD=0.02097 1C=83.2% (99%area=92.58%) Eik=0.1291
+  [Reflow2-8NFE s=202] 1-NNA=60.74% COV=41.41% MMD=10.2714 JSD=0.02279 1C=83.98% (99%area=93.75%) Eik=0.1355
+  [Reflow2-8NFE s=303] 1-NNA=64.06% COV=46.48% MMD=10.1876 JSD=0.02165 1C=80.47% (99%area=92.97%) Eik=0.1172
+  [Reflow2-16NFE s=101] 1-NNA=60.16% COV=45.7% MMD=9.9034 JSD=0.02057 1C=81.25% (99%area=92.19%) Eik=0.1295
+  [Reflow2-16NFE s=202] 1-NNA=60.35% COV=44.14% MMD=10.205 JSD=0.02236 1C=83.59% (99%area=94.53%) Eik=0.1348
+  [Reflow2-16NFE s=303] 1-NNA=61.91% COV=46.88% MMD=10.184 JSD=0.02087 1C=83.59% (99%area=93.36%) Eik=0.1196
+
+--- 3D Spatial Anchor Swap + 30-Step Seam Polish (N=16 unseen pairs) ---
+  [3D Spatial Swap] Raw 1C=56.25% (mc=2.875) -> 30-step Polish 1C=62.5% (mc=2.875, 381.7ms)
+[RUN_LOG SAVED] /content/work/run_logs/20261211_111255_KT4_3d_uncond_gen_and_seam.json (peak_vram=2.873 GB, wall=3582.55s)
+
+================ KT-4 SUMMARY VERDICTS ================
+{
+  "winning_3d_pipeline": "direct_wa512_novae",
+  "train_chairs_used": 1024,
+  "teacher_1nna_pct": 58.46,
+  "teacher_cov_pct": 48.31,
+  "teacher_1comp_pct": 79.43,
+  "reflow2_4nfe_1nna_pct": 62.18,
+  "reflow2_4nfe_1comp_pct": 82.81,
+  "stop_a2_triggered": false,
+  "iclr_stop_a2_target_pass": false,
+  "seam_polish_1comp_pct": 62.5,
+  "seam_polish_ge50_pass": true
+}

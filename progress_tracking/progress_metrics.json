@@ -1,7 +1,7 @@
 {
   "plan_source": "option_a_master_plan_iclr_neurips_main_track.md",
-  "last_updated": "2026-12-11T10:48:50+01:00",
-  "current_week": "Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM), KT-3 (Full 677 & Stop B-1/B-2)",
+  "last_updated": "2026-12-11T12:13:46+01:00",
+  "current_week": "Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM), KT-3 (Full 677 & Stop B-1/B-2), KT-4 (3D Uncond Gen & Seam Polish)",
   "phase0_kill_tests": {
     "full_677_p2_f1_pct": {
       "target_tmlr": 88.0,
@@ -112,29 +112,29 @@
         55.0
       ],
       "stop_a2_above": 60.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 58.46,
+      "log_ref": "LATEST_KT4_3d_uncond_gen_and_seam.json"
     },
     "chairs_n256_cov_pct": {
       "target_iclr": 50.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 48.31,
+      "log_ref": "LATEST_KT4_3d_uncond_gen_and_seam.json"
     },
     "chairs_n256_1comp_pct": {
       "target_iclr": 70.0,
       "stop_a2_below": 65.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 79.43,
+      "log_ref": "LATEST_KT4_3d_uncond_gen_and_seam.json"
     },
     "chairs_3d_swap_1comp_pct": {
       "target_iclr": 50.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 62.5,
+      "log_ref": "LATEST_KT4_3d_uncond_gen_and_seam.json"
     }
   },
   "stop_conditions": {
     "stop_a1_2d_failure": "TRIGGERED",
-    "stop_a2_3d_gen_ceiling": "PENDING",
+    "stop_a2_3d_gen_ceiling": "BORDERLINE (65-70%)",
     "stop_b1_prune_stage2_vae": "PASS (KEEP VAE)",
     "stop_b2_prune_fisher_df": "2D:PASS | 3D:PASS (KEEP D_F)",
     "stop_c1_feature_concat_parity": "2D:PASS | 3D:PASS",
