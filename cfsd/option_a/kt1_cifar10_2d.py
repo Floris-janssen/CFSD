@@ -191,8 +191,12 @@ class WeightAtom2DINR(Base2DINR):
             hV_g = hV[:, :, :self.r_g]  # (B, N, r_g)
             hV_l = hV[:, :, self.r_g:].reshape(B, -1, 9, self.r_l)  # (B, N, 9, r_l)
 
-            y_g = torch.einsum("bni,bji->bnj", hV_g, c_g[:, l])  # (B, N, r_g)
-            y_l = torch.einsum("bnmi,bmji->bnmj", hV_l, c_l[:, :, l]) * g_exp  # (B, N, 9, r_l)
+            y_g = torch.bmm(hV_g, c_g[:, l].transpose(1, 2))  # (B, N, r_g)
+            # Fast Tensor-Core cuBLAS bmm instead of strided 4D einsum
+            N_pts = hV_l.shape[1]
+            hV_l_bm = hV_l.permute(0, 2, 1, 3).reshape(B * 9, N_pts, self.r_l)
+            c_l_bm = c_l[:, :, l].reshape(B * 9, self.r_l, self.r_l).transpose(1, 2)
+            y_l = torch.bmm(hV_l_bm, c_l_bm).view(B, 9, N_pts, self.r_l).permute(0, 2, 1, 3) * g_exp
 
             y_cat = torch.cat([y_g, y_l.reshape(B, -1, 9 * self.r_l)], dim=-1)  # (B, N, D)
             delta = torch.matmul(y_cat, self.U_raw[l].T)
@@ -325,8 +329,11 @@ class BilinearMLoRA2DINR(Base2DINR):
             hV = torch.matmul(h, self.V_raw[l])
             hV_g = hV[:, :, :self.r_g]
             hV_l = hV[:, :, self.r_g:].reshape(B, -1, 9, self.r_l)
-            y_g = torch.einsum("bni,bji->bnj", hV_g, c_g[:, l])
-            y_l = torch.einsum("bnmi,bmji->bnmj", hV_l, c_l[:, :, l]) * g_exp
+            y_g = torch.bmm(hV_g, c_g[:, l].transpose(1, 2))
+            N_pts = hV_l.shape[1]
+            hV_l_bm = hV_l.permute(0, 2, 1, 3).reshape(B * 9, N_pts, self.r_l)
+            c_l_bm = c_l[:, :, l].reshape(B * 9, self.r_l, self.r_l).transpose(1, 2)
+            y_l = torch.bmm(hV_l_bm, c_l_bm).view(B, 9, N_pts, self.r_l).permute(0, 2, 1, 3) * g_exp
             y_cat = torch.cat([y_g, y_l.reshape(B, -1, 9 * self.r_l)], dim=-1)
             h = F.silu(base + torch.matmul(y_cat, self.U_raw[l].T))
         return self.W_out(h)
@@ -371,7 +378,7 @@ def train_phase1_2d(model, train_imgs_flat: torch.Tensor, coords: torch.Tensor, 
             g_masks = model.anchors(coords)
             pred = model(coords, a_b, h0=h0, g_masks=g_masks)
             mse = F.mse_loss(pred, tgt)
-            reg = 1e-5 * (a_b ** 2).mean() + 1e-3 * model.ortho_loss()
+            reg = 1e-5 * (a_b ** 2).mean() + (1e-3 * model.ortho_loss() if (step % 10 == 0) else 0.0)
             loss = mse + reg
 
         loss.backward()
@@ -398,8 +405,8 @@ def train_phase1_2d(model, train_imgs_flat: torch.Tensor, coords: torch.Tensor, 
 
 
 def fit_phase2_2d(model, imgs_flat: torch.Tensor, coords: torch.Tensor, name: str,
-                  split_tag: str, mean_alpha: torch.Tensor, fit_steps: int = 150,
-                  batch_size: int = 512, lr: float = 0.06, device="cuda"):
+                  split_tag: str, mean_alpha: torch.Tensor, fit_steps: int = 100,
+                  batch_size: int = 256, lr: float = 0.08, device="cuda"):
     """Phase 2 frozen-INR per-image code fitting for all images in imgs_flat."""
     t0 = time.time()
     model.eval()
@@ -411,7 +418,9 @@ def fit_phase2_2d(model, imgs_flat: torch.Tensor, coords: torch.Tensor, name: st
         h0 = model.pe(coords).detach()
         g_masks = model.anchors(coords).detach()
 
-    for start in range(0, N, batch_size):
+    n_batches = (N + batch_size - 1) // batch_size
+    log_every = max(1, n_batches // 4)
+    for bi, start in enumerate(range(0, N, batch_size), 1):
         end = min(start + batch_size, N)
         B = end - start
         tgt = imgs_flat[start:end].to(device)
@@ -422,7 +431,7 @@ def fit_phase2_2d(model, imgs_flat: torch.Tensor, coords: torch.Tensor, name: st
             a = torch.zeros(B, model.latent_dim, device=device, requires_grad=True)
 
         opt = torch.optim.Adam([a], lr=lr)
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=fit_steps, eta_min=lr * 0.05)
+        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=fit_steps, eta_min=lr * 0.04)
 
         for s in range(fit_steps):
             opt.zero_grad(set_to_none=True)
@@ -439,6 +448,10 @@ def fit_phase2_2d(model, imgs_flat: torch.Tensor, coords: torch.Tensor, name: st
             p = compute_psnr(pred, tgt).cpu()
         codes[start:end] = a.detach().cpu()
         psnrs[start:end] = p
+        if bi == 1 or bi % log_every == 0 or bi == n_batches:
+            el = time.time() - t0
+            eta = (n_batches - bi) * (el / bi)
+            print(f"    [{name} P2 {split_tag}] batch {bi:3d}/{n_batches} ({end}/{N}) | running_PSNR={psnrs[:end].mean().item():.2f} dB | {el:.1f}s (ETA {eta:.0f}s)", flush=True)
 
     mean_psnr = float(psnrs.mean().item())
     std_psnr = float(psnrs.std().item())
@@ -1013,8 +1026,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--work_dir", type=str, default="/content/work/option_a_kt1")
     parser.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
-    parser.add_argument("--p1_steps", type=int, default=12000)
-    parser.add_argument("--p2_steps", type=int, default=150)
+    parser.add_argument("--p1_steps", type=int, default=10000)
+    parser.add_argument("--p2_steps", type=int, default=100)
     parser.add_argument("--dit_steps", type=int, default=35000)
     parser.add_argument("--reflow_steps", type=int, default=15000)
     args = parser.parse_args()
@@ -1084,14 +1097,35 @@ def main():
 
     for name, model in models_cfg.items():
         print(f"\n--- Running Model: {name} (latent_dim={model.latent_dim}) ---", flush=True)
-        reset_vram()
-        mean_a, p1_sec = train_phase1_2d(model, train_imgs, coords, name, steps=args.p1_steps, device=device)
-        p1_vram = peak_vram_gb()
+        ckpt_p = os.path.join(args.work_dir, f"{name}.pt")
+        codes_p = os.path.join(args.work_dir, f"{name}_codes.pt")
+        if os.path.exists(ckpt_p):
+            ck = torch.load(ckpt_p, map_location=device, weights_only=False)
+            model.to(device)
+            model.load_state_dict(ck["model"])
+            model.eval()
+            for p in model.parameters():
+                p.requires_grad_(False)
+            mean_a = ck["mean_alpha"].to(device)
+            p1_sec, p1_vram = ck.get("p1_sec", 0.0), ck.get("p1_vram", 0.0)
+            print(f"  [{name} P1] Loaded cached checkpoint: {ckpt_p}", flush=True)
+        else:
+            reset_vram()
+            mean_a, p1_sec = train_phase1_2d(model, train_imgs, coords, name, steps=args.p1_steps, device=device)
+            p1_vram = peak_vram_gb()
+            torch.save({"model": model.state_dict(), "mean_alpha": mean_a.cpu(), "p1_sec": p1_sec, "p1_vram": p1_vram}, ckpt_p)
 
-        reset_vram()
-        tr_codes, tr_psnr, tr_sec = fit_phase2_2d(model, train_imgs, coords, name, "train_50k", mean_a, fit_steps=args.p2_steps, device=device)
-        te_codes, te_psnr, te_sec = fit_phase2_2d(model, test_imgs, coords, name, "test_10k", mean_a, fit_steps=args.p2_steps, device=device)
-        p2_vram = peak_vram_gb()
+        if os.path.exists(codes_p):
+            cd = torch.load(codes_p, map_location="cpu", weights_only=False)
+            tr_codes, tr_psnr, te_codes, te_psnr = cd["tr_codes"], cd["tr_psnr"], cd["te_codes"], cd["te_psnr"]
+            te_sec, p2_vram = cd.get("te_sec", 0.0), cd.get("p2_vram", 0.0)
+            print(f"  [{name} P2] Loaded cached codes: train={tr_psnr.mean().item():.2f} dB, test={te_psnr.mean().item():.2f} dB", flush=True)
+        else:
+            reset_vram()
+            tr_codes, tr_psnr, tr_sec = fit_phase2_2d(model, train_imgs, coords, name, "train_50k", mean_a, fit_steps=args.p2_steps, device=device)
+            te_codes, te_psnr, te_sec = fit_phase2_2d(model, test_imgs, coords, name, "test_10k", mean_a, fit_steps=args.p2_steps, device=device)
+            p2_vram = peak_vram_gb()
+            torch.save({"tr_codes": tr_codes, "tr_psnr": tr_psnr, "te_codes": te_codes, "te_psnr": te_psnr, "te_sec": te_sec, "p2_vram": p2_vram}, codes_p)
 
         mid_metrics = eval_midpoint_2d(model, te_codes, coords, name, n_pairs=256, device=device)
         probe_metrics = run_probes_2d(tr_codes, train_labels, te_codes, test_labels, name, device=device)
@@ -1110,7 +1144,6 @@ def main():
         }
         train_codes_all[name] = tr_codes
         test_codes_all[name] = te_codes
-        torch.save({"model": model.state_dict(), "mean_alpha": mean_a}, os.path.join(args.work_dir, f"{name}.pt"))
 
     # Stop B-2 (2D): Exact FP32 Rademacher Gauss-Newton D_F vs D_F=I on wa_1024 -> 512-D SVD
     print("\n--- Running Stop B-2 (2D): Gauss-Newton D_F vs D_F=I (1024 -> 512 SVD) ---", flush=True)
