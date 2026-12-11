@@ -280,7 +280,10 @@ class PretrainedBilinearMLoRA3DINR(nn.Module):
             hv_g = hv[:, :, :self.r_global]
             hv_loc = hv[:, :, self.r_global:].view(B, N, M, self.r_local)
             hr_g = torch.bmm(hv_g, R_g[:, l].transpose(1, 2)) + c_g[:, l].unsqueeze(1)
-            hr_loc = (torch.einsum("bnmi,bmji->bnmj", hv_loc, R_l[:, l]) + c_l[:, l].unsqueeze(1)) * g.unsqueeze(-1)
+            hv_loc_bm = hv_loc.permute(0, 2, 1, 3).reshape(B * M, N, self.r_local)
+            rl_bm = R_l[:, l].reshape(B * M, self.r_local, self.r_local).transpose(1, 2)
+            hr_loc_raw = torch.bmm(hv_loc_bm, rl_bm).view(B, M, N, self.r_local).permute(0, 2, 1, 3)
+            hr_loc = (hr_loc_raw + c_l[:, l].unsqueeze(1)) * g.unsqueeze(-1)
             hr_all = torch.cat([hr_g, hr_loc.reshape(B, N, M * self.r_local)], dim=-1)
             h = F.silu(base + torch.matmul(hr_all, Us[l].T))
 
