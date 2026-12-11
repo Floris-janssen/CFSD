@@ -240,9 +240,9 @@ def main():
     ap.add_argument("--work_dir", type=str, default="/content/work/option_a_kt4")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
     ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
-    ap.add_argument("--train_shards", type=int, default=24)  # 3,072 chairs for dense DiT manifold!
-    ap.add_argument("--dit_steps", type=int, default=45000)
-    ap.add_argument("--reflow_steps", type=int, default=18000)
+    ap.add_argument("--train_shards", type=int, default=16)  # 2,048 chairs (reuses KT-3's 8 cached shards + 8 new shards)
+    ap.add_argument("--dit_steps", type=int, default=35000)
+    ap.add_argument("--reflow_steps", type=int, default=15000)
     args = ap.parse_args()
 
     set_seed(42)
