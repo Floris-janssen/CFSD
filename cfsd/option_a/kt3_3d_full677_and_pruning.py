@@ -71,7 +71,7 @@ def fit_phase2_subset(p1_ckpt_path: str, idx_d: dict, out_dir: str, cfg_p2: dict
         p.requires_grad_(False)
     p1_ck = safe_load(p1_ckpt_path)
     init_mean_dev = p1_ck["train_code_mean"].float().to(device)
-    BS_CH = int(cfg_p2["batch_chairs"])
+    BS_CH = min(128, int(cfg_p2.get("batch_chairs_fast", 128)))
 
     split_packs = {}
     for sp in ("train", "val"):
@@ -80,6 +80,9 @@ def fit_phase2_subset(p1_ckpt_path: str, idx_d: dict, out_dir: str, cfg_p2: dict
         shards = idx_d["splits"][sp]["shards"]
         if sp == "train":
             shards = shards[:max_train_shards]
+        cfg_sp = dict(cfg_p2)
+        cfg_sp["steps"] = int(cfg_p2.get("train_steps_fast", 1200)) if sp == "train" else int(cfg_p2.get("val_steps_fast", 1600))
+        cfg_sp["lr"] = 2.5e-2
         sp_mids, sp_codes, sp_fish = [], [], []
         t_acc, n_new = 0.0, 0
         for si, sh in enumerate(shards):
@@ -97,7 +100,7 @@ def fit_phase2_subset(p1_ckpt_path: str, idx_d: dict, out_dir: str, cfg_p2: dict
             for st in range(0, len(d["model_ids"]), BS_CH):
                 en = min(len(d["model_ids"]), st + BS_CH)
                 tb, fb, _, _, eb = fit_batch_cores_and_fp32_fisher(
-                    fast_inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean_dev, cfg_p2
+                    fast_inr, d["gt"][st:en], d["surf"][st:en], d["unif"][st:en], init_mean_dev, cfg_sp
                 )
                 cl.append(tb.half()); fl.append(fb.float()); el.append(eb)
             cc, fc = torch.cat(cl), torch.cat(fl)
@@ -425,7 +428,7 @@ def main():
     ap.add_argument("--work_dir", type=str, default="/content/work/option_a_kt3")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
     ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
-    ap.add_argument("--max_train_shards", type=int, default=12)
+    ap.add_argument("--max_train_shards", type=int, default=8)
     ap.add_argument("--vae_epochs", type=int, default=65)
     ap.add_argument("--dit_steps", type=int, default=25000)
     args = ap.parse_args()
@@ -510,6 +513,7 @@ def main():
         cfg_p1_512 = dict(cfg["phase1"])
         cfg_p1_512["k_global"] = 160
         cfg_p1_512["k_local"] = 44  # 160 + 8 * 44 = 512 EXACT!
+        cfg_p1_512["steps"] = 10000
         train_phase1_v4(tr_gt1k, tr_sf1k, tr_un1k, cfg_p1_512, wa512_p1_ckpt, latest_path=os.path.join(args.work_dir, "p1_wa512_latest.pt"), device=device)
 
     p2_512 = fit_phase2_subset(wa512_p1_ckpt, idx_d, os.path.join(args.work_dir, "p2_direct_wa512"), cfg["phase2"], args.max_train_shards, device)
