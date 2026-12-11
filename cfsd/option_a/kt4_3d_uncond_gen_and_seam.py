@@ -293,15 +293,18 @@ def main():
             with torch.no_grad():
                 return vae.decode(z) * cs_dev + cm_dev
 
-    # 1. Train 12-layer Unconditional 1D Flow Matching DiT on expanded training set
+    # Semi-whitened (p=0.50) energy-ordered orthogonal PCA basis (prevents tail noise blow-up)
     mu = train_z_512.mean(dim=0, keepdim=True)
     Xc = train_z_512 - mu
     _, _, Vh = torch.linalg.svd(Xc.to(device), full_matrices=False)
     V = Vh.cpu()
     Z_ord = Xc @ V.T
-    z_std = Z_ord.std(dim=0, keepdim=True).clamp(min=1e-4)
+    z_std_raw = Z_ord.std(dim=0, keepdim=True).clamp(min=1e-4)
+    z_semi = Z_ord / z_std_raw.pow(0.5)
+    g_rms = z_semi.pow(2).mean().sqrt().clamp(min=1e-4)
+    z_std = z_std_raw.pow(0.5) * g_rms
     Z_norm = (Z_ord / z_std).to(device)
-    w_energy = (z_std.squeeze(0).to(device) / z_std.mean().to(device)).clamp(0.5, 3.0)
+    w_energy = (z_std_raw.squeeze(0).to(device) / z_std_raw.mean().to(device)).pow(0.35).clamp(0.5, 3.0)
     V_dev, mu_dev, z_std_dev = V.to(device), mu.to(device), z_std.to(device)
 
     dit = UncondSpectralDiT1D(n_tokens=16, tok_dim=32, dim=384, depth=12, heads=6).to(device)

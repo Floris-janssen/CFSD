@@ -1,0 +1,119 @@
+{
+  "run_id": "cifar10_2d_killtest",
+  "week_tag": "KT1",
+  "timestamp_utc": "2026-12-11T04:08:05.495549Z",
+  "git_commit": "fce857e",
+  "gpu_name": "NVIDIA L4",
+  "peak_vram_gb": 4.471,
+  "wall_clock_sec": 12775.66,
+  "split_name": "cifar10_50k_train_10k_test",
+  "eval_n": 10000,
+  "command": "/content/cfsd-v4/cfsd/option_a/kt1_cifar10_2d.py --work_dir /content/work/option_a_kt1 --run_logs_dir /content/work/run_logs",
+  "metrics": {
+    "models": {
+      "wa_1024": {
+        "latent_dim": 1024,
+        "p1_wall_sec": 696.15,
+        "p1_peak_vram_gb": 1.8654,
+        "p2_train50k_psnr_db": 31.455,
+        "p2_test10k_psnr_db": 31.365,
+        "p2_test10k_psnr_std": 2.429,
+        "p2_peak_vram_gb": 2.3274,
+        "p2_ms_per_img": 40.661,
+        "midpoint_l1_vs_blend": 0.0404,
+        "midpoint_psnr_vs_blend": 25.634,
+        "midpoint_tv_ratio": 0.9431,
+        "midpoint_oob_frac": 1e-05,
+        "linear_probe_acc_pct": 46.28,
+        "mlp_probe_acc_pct": 59.92
+      },
+      "wa_512": {
+        "latent_dim": 512,
+        "p1_wall_sec": 679.42,
+        "p1_peak_vram_gb": 1.8251,
+        "p2_train50k_psnr_db": 29.172,
+        "p2_test10k_psnr_db": 29.073,
+        "p2_test10k_psnr_std": 2.405,
+        "p2_peak_vram_gb": 2.3387,
+        "p2_ms_per_img": 40.639,
+        "midpoint_l1_vs_blend": 0.03867,
+        "midpoint_psnr_vs_blend": 26.003,
+        "midpoint_tv_ratio": 0.9523,
+        "midpoint_oob_frac": 0.0,
+        "linear_probe_acc_pct": 45.6,
+        "mlp_probe_acc_pct": 61.05
+      },
+      "feat_concat_1024": {
+        "latent_dim": 1024,
+        "p1_wall_sec": 227.44,
+        "p1_peak_vram_gb": 0.8266,
+        "p2_train50k_psnr_db": 29.817,
+        "p2_test10k_psnr_db": 29.804,
+        "p2_test10k_psnr_std": 2.327,
+        "p2_peak_vram_gb": 0.9494,
+        "p2_ms_per_img": 13.192,
+        "midpoint_l1_vs_blend": 0.06165,
+        "midpoint_psnr_vs_blend": 22.066,
+        "midpoint_tv_ratio": 1.0308,
+        "midpoint_oob_frac": 0.00027,
+        "linear_probe_acc_pct": 50.18,
+        "mlp_probe_acc_pct": 60.78
+      },
+      "mlora_asym_1024": {
+        "latent_dim": 1024,
+        "p1_wall_sec": 691.45,
+        "p1_peak_vram_gb": 1.8223,
+        "p2_train50k_psnr_db": 28.367,
+        "p2_test10k_psnr_db": 28.377,
+        "p2_test10k_psnr_std": 2.3,
+        "p2_peak_vram_gb": 2.2326,
+        "p2_ms_per_img": 40.76,
+        "midpoint_l1_vs_blend": 0.06344,
+        "midpoint_psnr_vs_blend": 21.993,
+        "midpoint_tv_ratio": 0.8597,
+        "midpoint_oob_frac": 0.0,
+        "linear_probe_acc_pct": 33.91,
+        "mlp_probe_acc_pct": 39.88
+      }
+    },
+    "stop_b2_2d_svd": {
+      "unweighted_p0.0": 26.883,
+      "gn_p0.5": 27.347,
+      "gn_p1.0": 27.198,
+      "delta_p05_vs_unweighted": 0.464,
+      "delta_p10_vs_unweighted": 0.315,
+      "stop_b2_2d_triggered": false,
+      "f_min_max_ratio": 25.86,
+      "wall_sec": 9.93
+    },
+    "pillar3_2d_uncond_dit": {
+      "fid_10k_teacher_59nfe": 112.103,
+      "fid_10k_reflow2_4nfe": 117.217,
+      "teacher_latent_ms_per_img": 2.6075,
+      "reflow2_4nfe_latent_ms_per_img": 0.1777,
+      "inr_decode_ms_per_img": 0.2023,
+      "e2e_reflow2_4nfe_ms_per_img": 0.38,
+      "wall_sec": 2266.7,
+      "dit_peak_vram_gb": 4.471
+    },
+    "verdicts": {
+      "stop_a1_triggered": true,
+      "stop_a1_wa1024_psnr_db": 31.365,
+      "stop_a1_wa512_psnr_db": 29.073,
+      "stop_a1_wa1024_best_probe_pct": 59.92,
+      "stop_c1_2d_triggered": false,
+      "stop_c1_psnr_delta_wa_minus_fc": 1.561,
+      "stop_c1_lin_delta_wa_minus_fc": -3.9,
+      "stop_c1_mlp_delta_wa_minus_fc": -0.86,
+      "stop_c2_2d_triggered": false,
+      "stop_c2_psnr_delta_wa_minus_mlora": 2.988,
+      "stop_c2_midpoint_l1_ratio_mlora_over_wa": 1.57,
+      "stop_b2_2d_triggered": false
+    },
+    "visual_audits": {
+      "recon": "/content/work/run_logs/visual_audits/kt1_cifar10_recon_comparison.png",
+      "midpoint": "/content/work/run_logs/visual_audits/kt1_cifar10_midpoint_comparison.png",
+      "gen": "/content/work/run_logs/visual_audits/kt1_cifar10_uncond_gen_grid.png"
+    }
+  }
+}

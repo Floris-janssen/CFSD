@@ -1,64 +1,56 @@
-# Option A Actual Progress vs. Master Plan Dashboard
+# Option A Progress Dashboard (Live Target vs. Actual Tracker)
 
-> **Reference Plan:** `option_a_master_plan_iclr_neurips_main_track.md`  
-> **Target Venues:** ICLR / NeurIPS (Main Track) | **Fallback:** TMLR / 3DV  
-> **Rule:** Every `Actual` cell below must link directly to a raw log file in `run_logs/`. Never copy `N=16` or `N=170` numbers into `N=677` rows.
-
----
-
-## 1. Phase 0: Week-1 Cleanup & Kill-Test Gate (Chairs, Full $N=677$ Unseen)
-
-| Metric / Test | TMLR Floor | ICLR / NeurIPS Target | Week 1 Prior (Caveat) | Actual Option A | Status | Log Ref |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| Full $N{=}677$ Unseen Phase 2 F@1% (sym 16k) | $\ge 88.0\%$ | $\ge 90.0\%$ | `90.38%` ($N{=}170$ only) | `PENDING` | NOT RUN | — |
-| Non-tuning $N{=}661$ Phase 2 F@1% delta vs. $N{=}16$ | $\le 1.0$\,pt | $\le 1.0$\,pt | Not measured | `PENDING` | NOT RUN | — |
-| Full $N{=}677$ Unseen 512-D VAE F@1% ($\lambda_{\text{sem}}{=}0$) | $\ge 82.0\%$ | $\ge 85.0\%$ | `85.59%` ($N{=}16$, $\lambda_{\text{sem}}{=}0.05$) | `PENDING` | NOT RUN | — |
-| Stage 2 Necessity Gain (2-Stage VAE vs. Direct 512-D WA) | $\ge +1.5$\,pt F@1% or $\ge 3.0$\,pt 1-NNA | $\ge +2.5$\,pt F@1% and/or $\ge 5.0$\,pt 1-Comp | Not measured | `PENDING` | NOT RUN | — |
-| Sensitivity Metric Gain ($D_F$ vs. $D_F{=}I$) | $\ge +1.0$\,pt F@1% | $\ge +2.0$\,pt F@1% | Not measured | `PENDING` | NOT RUN | — |
-| Unconditional Chunked Inference Peak VRAM | $< 4.0$\,GB | $< 2.5$\,GB | Not profiled | `PENDING` | NOT RUN | — |
+**Master Plan:** `option_a_master_plan_iclr_neurips_main_track.md`
+**Last Updated:** `2026-12-11T05:09:30+01:00`
+**Status:** `Completed: KT-1 (CIFAR-10 2D)`
+**Lean 4 Status:** PERMANENTLY EXCLUDED
+**Purity Rule:** 100% Unconditional (Zero Flan-T5, Zero OpenCLIP, Zero APG, Zero Composite Quality Score)
 
 ---
 
-## 2. Pillar 1: Reconstruction & Linear Compressibility (2D + 3D)
+## 1. Stop Conditions & Architectural Pruning Verdicts
 
-| Benchmark | Metric | ICLR / NeurIPS Target | Target Baseline | Actual Option A | Status | Log Ref |
-| :--- | :--- | :---: | :--- | :---: | :---: | :--- |
-| **CIFAR-10 (2D)** | Test PSNR (512-D / 1,024-D) | $\ge 30.0$ / $\ge 33.0$\,dB | Functa (~25–28 dB), Spatial Functa, mLoRA | `PENDING` | NOT RUN | — |
-| **CelebA-64 (2D)** | Test PSNR ($\le 1{,}024$-D) | $\ge 29.0$\,dB | Functa (~26 dB) | `PENDING` | NOT RUN | — |
-| **ShapeNetSDF Chairs (3D)** | Full $N{=}677$ F@1% / IoU / 1-Comp | $\ge 85\%$ / $\ge 87\%$ / $\ge 80\%$ | Global Dense (50.7%), mLoRA-Asym | `PENDING` | NOT RUN | — |
-| **ShapeNetSDF Multi-Cat (3D)** | 5-Class Mean Unseen F@1% (P2 / 512-D) | $\ge 85.0\%$ / $\ge 80.0\%$ | mLoRA-Asym | `PENDING` | NOT RUN | — |
-| **Linearity / Interpolation** | 3D Midpoint EikMAE vs. Matched mLoRA | $\le 0.18$ ($\ge 2.0{\times}$ lower) | Matched-budget pretrained mLoRA-Asym | `PENDING` | NOT RUN | — |
-
----
-
-## 3. Pillar 2: Discriminative Representation Learning (2D + 3D)
-
-| Benchmark | Probe | ICLR / NeurIPS Target | Target Baseline | Actual Option A | Status | Log Ref |
-| :--- | :--- | :---: | :--- | :---: | :---: | :--- |
-| **CIFAR-10 Classification** | Linear / 2-Layer MLP on $\alpha$ (or $z$) | $\ge 72.0\%$ / $\ge 78.0\%$ | Functa (68.3%), DWSNet (~65%), Spatial Functa | `PENDING` | NOT RUN | — |
-| **CelebA-64 Attributes** | Linear Probe (40 binary attributes) | $\ge 88.0\%$ | Functa / Spatial Functa | `PENDING` | NOT RUN | — |
-| **ShapeNet 3D Classification** | Linear / 2-Layer MLP (5 / 10 classes) | $\ge 90.0\%$ / $\ge 85.0\%$ | mLoRA-Asym, HyperDiffusion | `PENDING` | NOT RUN | — |
+| Stop ID | Trigger Criterion | Status / Verdict |
+|---|---|---|
+| **Stop A-1 (2D Gate)** | CIFAR-10 1,024-D WA `< 28.0 dB` PSNR OR `< 68.0%` acc | **TRIGGERED** |
+| **Stop A-2 (3D Gen Gate)** | Chairs 3-seed `N=256` `128^3` `< 65.0%` 1-Comp OR `> 60.0%` 1-NNA | **PENDING** |
+| **Stop B-1 (Prune VAE)** | Direct 512-D WA within `<= 1.0 pt` F@1% & `<= 2.0 pts` gen | **PENDING** |
+| **Stop B-2 (Prune D_F)** | Unweighted `D_F=I` within `<= 0.5 pt` F@1% & `<= 0.3 dB` PSNR | **2D:PASS** |
+| **Stop C-1 (Feature Concat)** | Spatial Feature-Concat within `<= 1.0 pt` 3D / `<= 0.5 dB` 2D / `<= 1.0%` acc | **2D:PASS** |
+| **Stop C-2 (Matched mLoRA)** | Pretrained Bilinear `mLoRA-Asym` within `1.2x` Midpoint & equal recon | **2D:PASS** |
 
 ---
 
-## 4. Pillar 3: Unconditional Flow Generation & Zero-Shot Editing
+## 2. Phase 0: Mandatory 3D Kill-Tests & Hygiene
 
-| Benchmark | Metric | ICLR / NeurIPS Target | Week 1 Prior | Actual Option A | Status | Log Ref |
-| :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **CIFAR-10 Generation** | Uncond FID (60-step / RF2 NFE=4) | $\le 25.0$ / $\le 28.0$ | — | `PENDING` | NOT RUN | — |
-| **ShapeNet Chairs (3D)** | 3-Seed $N{=}256$ ($128^3$ MC, Uncond) | 1-NNA $\in [47, 55]\%$, COV $\ge 50\%$, **1-Comp $\ge 70\%$** | 56.7% 1-NNA, 49.5% COV, **54.3% 1-Comp** (cond.) | `PENDING` | NOT RUN | — |
-| **Reflow-2 Distillation** | NFE=2–4 Speedup & Quality + E2E MC ms | $\ge 15{\times}$ latent, $\le 2$\,pt 1-NNA drop, E2E MC ms | $N{=}128, 112^3$ only (no E2E MC ms) | `PENDING` | NOT RUN | — |
-| **Zero-Shot Spatial Editing** | 2D Face Swap + 3D Chair Swap 1-Comp | 2D seamless; 3D **1-Comp $\ge 50\%$** | 0% raw 3D 1-Comp | `PENDING` | NOT RUN | — |
+| Metric | TMLR Floor | ICLR Target | Actual Measured | Log Ref |
+|---|---|---|---|---|
+| Full `N=677` Phase 2 F@1% | >= 88.0% | >= 90.0% | — | `None` |
+| `Val[0:16]` vs `Val[16:677]` (`N=661`) delta | <= 1.0 pt | <= 1.0 pt | — | `None` |
+| Full `N=677` Uncond Stage 2 VAE F@1% | >= 82.0% | >= 85.0% | — | `None` |
+| Stage 2 VAE vs Direct 512-D WA gain | Prune if <= 1.0 pt | >= +2.5 pts | — | `None` |
+| Gauss-Newton `D_F` vs `D_F=I` F@1% gain | Prune if <= 0.5 pt | >= +2.0 pts | — | `None` |
+| Chunked Uncond Inference Peak VRAM | < 4.0 GB | < 2.5 GB | — | `None` |
 
 ---
 
-## 5. Mandatory Kill-Test Ablations & Hard Stop / Prune / Pivot Conditions
+## 3. Pillar 1 (Reconstruction & Interpolation), Pillar 2 (Classification), Pillar 3 (Generation & Editing)
 
-| Kill-Test / Condition | Trigger Threshold | Current Verdict | Action Taken | Log Ref |
-| :--- | :--- | :---: | :--- | :--- |
-| **Stop B-1 (Stage 2 VAE Necessity)** | Direct 512-D WA within $\le 1.0$\,pt F@1% AND $\le 2.0$\,pt 1-NNA/1-Comp | `PENDING` | Delete Stage 2 VAE if triggered | — |
-| **Stop B-2 (Gauss-Newton $D_F$ Relevance)** | $D_F{=}I$ within $\le 0.5$\,pt F@1% and $\le 0.3$\,dB PSNR | `PENDING` | Delete $D_F$ sensitivity weighting if triggered | — |
-| **Stop C-1 (Feature-Concat Auto-Decoder, `[TODO-11]`)** | Matched feature-concat within $\le 1.0$\,pt F@1%, $\le 0.5$\,dB PSNR, $\le 1.0\%$ acc | `PENDING` | Pivot framing if triggered | — |
-| **Stop C-2 (Matched Pretrained mLoRA-Asym, `[TODO-6]`)** | Matched mLoRA within $1.2{\times}$ Midpoint EikMAE and same F@1%/PSNR | `PENDING` | Drop bilinear midpoint headline if triggered | — |
-| **Stop A-1 (2D CIFAR-10 Gate)** | 1,024-D WA $< 28.0$\,dB PSNR or $< 68.0\%$ acc | `PENDING` | Stop Option A (3D-only) if triggered | — |
-| **Stop A-2 (3D Generative Gate)** | Uncond $N{=}256$ 1-Comp $< 65.0\%$ or 1-NNA $> 60.0\%$ | `PENDING` | Pivot target from ICLR/NeurIPS to TMLR | — |
+| Pillar | Benchmark & Metric | Target | Actual Measured | Log Ref |
+|---|---|---|---|---|
+| **Pillar 1 (2D)** | CIFAR-10 Test PSNR (512-D WA) | >= 30.0 dB | **29.073 dB** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 1 (2D)** | CIFAR-10 Test PSNR (1,024-D WA) | >= 33.0 dB (Stop < 28) | **31.365 dB** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 1 (2D)** | CelebA-64 Test PSNR (1,024-D WA) | >= 29.0 dB | — | `None` |
+| **Pillar 1 (3D)** | ShapeNet Chairs `N=677` F@1% | >= 85.0% | — | `None` |
+| **Pillar 1 (3D)** | ShapeNet 5-Class Mean P2 F@1% | >= 85.0% | — | `None` |
+| **Pillar 1 (3D)** | Midpoint EikMAE (`test[0:64]`, vs matched mLoRA) | <= 0.18 | — | `None` |
+| **Pillar 2 (2D)** | CIFAR-10 Linear Probe (50k -> 10k) | >= 72.0% (Stop < 68) | **46.28%** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 2 (2D)** | CIFAR-10 2-Layer MLP Probe (50k -> 10k) | >= 78.0% | **59.92%** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 2 (2D)** | CelebA-64 40-Attribute Linear Probe | >= 88.0% | — | `None` |
+| **Pillar 2 (3D)** | ShapeNet 5-Class Linear/MLP Probe | >= 90.0% | — | `None` |
+| **Pillar 3 (2D)** | CIFAR-10 Uncond 10k FID (Teacher 59 NFE) | <= 25.0 | **112.103** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 3 (2D)** | CIFAR-10 Uncond 10k FID (Reflow-2 4 NFE) | <= 28.0 | **117.217** | `LATEST_KT1_cifar10_2d_killtest.json` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-NNA | 47.0 - 55.0% | — | `None` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` COV | >= 50.0% | — | `None` |
+| **Pillar 3 (3D)** | Chairs 3-Seed `N=256` `128^3` 1-Comp% | >= 70.0% (Stop < 65) | — | `None` |
+| **Pillar 3 (3D)** | Chairs 3D Anchor Swap + 30-Step Seam Polish 1-Comp% | >= 50.0% | — | `None` |

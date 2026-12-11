@@ -1,0 +1,132 @@
+================ KT-1: CIFAR-10 2D MODALITY-AGNOSTIC KILL-TEST ================
+Device: NVIDIA L4
+
+--- Running Model: wa_1024 (latent_dim=1024) ---
+  [wa_1024 P1] step  2000/10000 | mse=0.003901 | batch_PSNR=24.98 dB | 139.7s
+  [wa_1024 P1] step  4000/10000 | mse=0.001823 | batch_PSNR=28.18 dB | 278.8s
+  [wa_1024 P1] step  6000/10000 | mse=0.000813 | batch_PSNR=31.59 dB | 417.9s
+  [wa_1024 P1] step  8000/10000 | mse=0.000529 | batch_PSNR=33.33 dB | 557.0s
+  [wa_1024 P1] step 10000/10000 | mse=0.000402 | batch_PSNR=34.44 dB | 696.1s
+    [wa_1024 P2 train_50k] batch   1/196 (256/50000) | running_PSNR=31.95 dB | 10.4s (ETA 2030s)
+    [wa_1024 P2 train_50k] batch  49/196 (12544/50000) | running_PSNR=31.77 dB | 510.0s (ETA 1530s)
+    [wa_1024 P2 train_50k] batch  98/196 (25088/50000) | running_PSNR=31.55 dB | 1020.1s (ETA 1020s)
+    [wa_1024 P2 train_50k] batch 147/196 (37632/50000) | running_PSNR=31.49 dB | 1530.1s (ETA 510s)
+    [wa_1024 P2 train_50k] batch 196/196 (50000/50000) | running_PSNR=31.46 dB | 2032.9s (ETA 0s)
+  [wa_1024 P2 train_50k] N=50000 | PSNR=31.46 +/- 2.40 dB | 2032.9s (40.66 ms/img)
+    [wa_1024 P2 test_10k] batch   1/40 (256/10000) | running_PSNR=31.20 dB | 10.4s (ETA 406s)
+    [wa_1024 P2 test_10k] batch  10/40 (2560/10000) | running_PSNR=31.35 dB | 104.1s (ETA 312s)
+    [wa_1024 P2 test_10k] batch  20/40 (5120/10000) | running_PSNR=31.35 dB | 208.2s (ETA 208s)
+    [wa_1024 P2 test_10k] batch  30/40 (7680/10000) | running_PSNR=31.38 dB | 312.3s (ETA 104s)
+    [wa_1024 P2 test_10k] batch  40/40 (10000/10000) | running_PSNR=31.37 dB | 406.6s (ETA 0s)
+  [wa_1024 P2 test_10k] N=10000 | PSNR=31.37 +/- 2.43 dB | 406.6s (40.66 ms/img)
+  [wa_1024 Midpoint N=256] L1_vs_blend=0.04040 | PSNR_vs_blend=25.63 dB | TV_ratio=0.943 | OOB=0.0000
+  [wa_1024 Pillar 2 Probes (50k->10k)] Linear=46.28% | 2-Layer MLP=59.92%
+
+--- Running Model: wa_512 (latent_dim=512) ---
+  [wa_512 P1] step  2000/10000 | mse=0.004040 | batch_PSNR=24.49 dB | 135.9s
+  [wa_512 P1] step  4000/10000 | mse=0.001875 | batch_PSNR=27.82 dB | 271.8s
+  [wa_512 P1] step  6000/10000 | mse=0.001195 | batch_PSNR=29.86 dB | 407.7s
+  [wa_512 P1] step  8000/10000 | mse=0.000822 | batch_PSNR=31.33 dB | 543.5s
+  [wa_512 P1] step 10000/10000 | mse=0.000764 | batch_PSNR=31.75 dB | 679.4s
+    [wa_512 P2 train_50k] batch   1/196 (256/50000) | running_PSNR=29.70 dB | 10.4s (ETA 2029s)
+    [wa_512 P2 train_50k] batch  49/196 (12544/50000) | running_PSNR=29.51 dB | 509.7s (ETA 1529s)
+    [wa_512 P2 train_50k] batch  98/196 (25088/50000) | running_PSNR=29.27 dB | 1019.5s (ETA 1019s)
+    [wa_512 P2 train_50k] batch 147/196 (37632/50000) | running_PSNR=29.20 dB | 1529.2s (ETA 510s)
+    [wa_512 P2 train_50k] batch 196/196 (50000/50000) | running_PSNR=29.17 dB | 2031.7s (ETA 0s)
+  [wa_512 P2 train_50k] N=50000 | PSNR=29.17 +/- 2.37 dB | 2031.7s (40.63 ms/img)
+    [wa_512 P2 test_10k] batch   1/40 (256/10000) | running_PSNR=28.91 dB | 10.4s (ETA 406s)
+    [wa_512 P2 test_10k] batch  10/40 (2560/10000) | running_PSNR=29.05 dB | 104.0s (ETA 312s)
+    [wa_512 P2 test_10k] batch  20/40 (5120/10000) | running_PSNR=29.06 dB | 208.1s (ETA 208s)
+    [wa_512 P2 test_10k] batch  30/40 (7680/10000) | running_PSNR=29.08 dB | 312.1s (ETA 104s)
+    [wa_512 P2 test_10k] batch  40/40 (10000/10000) | running_PSNR=29.07 dB | 406.4s (ETA 0s)
+  [wa_512 P2 test_10k] N=10000 | PSNR=29.07 +/- 2.40 dB | 406.4s (40.64 ms/img)
+  [wa_512 Midpoint N=256] L1_vs_blend=0.03867 | PSNR_vs_blend=26.00 dB | TV_ratio=0.952 | OOB=0.0000
+  [wa_512 Pillar 2 Probes (50k->10k)] Linear=45.60% | 2-Layer MLP=61.05%
+
+--- Running Model: feat_concat_1024 (latent_dim=1024) ---
+  [feat_concat_1024 P1] step  2000/10000 | mse=0.005030 | batch_PSNR=23.49 dB | 45.5s
+  [feat_concat_1024 P1] step  4000/10000 | mse=0.002275 | batch_PSNR=27.11 dB | 91.0s
+  [feat_concat_1024 P1] step  6000/10000 | mse=0.001137 | batch_PSNR=30.06 dB | 136.5s
+  [feat_concat_1024 P1] step  8000/10000 | mse=0.000713 | batch_PSNR=32.17 dB | 182.0s
+  [feat_concat_1024 P1] step 10000/10000 | mse=0.000618 | batch_PSNR=32.87 dB | 227.4s
+    [feat_concat_1024 P2 train_50k] batch   1/196 (256/50000) | running_PSNR=29.93 dB | 3.4s (ETA 657s)
+    [feat_concat_1024 P2 train_50k] batch  49/196 (12544/50000) | running_PSNR=29.91 dB | 165.1s (ETA 495s)
+    [feat_concat_1024 P2 train_50k] batch  98/196 (25088/50000) | running_PSNR=29.84 dB | 330.3s (ETA 330s)
+    [feat_concat_1024 P2 train_50k] batch 147/196 (37632/50000) | running_PSNR=29.82 dB | 495.3s (ETA 165s)
+    [feat_concat_1024 P2 train_50k] batch 196/196 (50000/50000) | running_PSNR=29.82 dB | 658.1s (ETA 0s)
+  [feat_concat_1024 P2 train_50k] N=50000 | PSNR=29.82 +/- 2.32 dB | 658.1s (13.16 ms/img)
+    [feat_concat_1024 P2 test_10k] batch   1/40 (256/10000) | running_PSNR=29.65 dB | 3.4s (ETA 132s)
+    [feat_concat_1024 P2 test_10k] batch  10/40 (2560/10000) | running_PSNR=29.79 dB | 33.7s (ETA 101s)
+    [feat_concat_1024 P2 test_10k] batch  20/40 (5120/10000) | running_PSNR=29.79 dB | 67.4s (ETA 67s)
+    [feat_concat_1024 P2 test_10k] batch  30/40 (7680/10000) | running_PSNR=29.81 dB | 101.1s (ETA 34s)
+    [feat_concat_1024 P2 test_10k] batch  40/40 (10000/10000) | running_PSNR=29.80 dB | 131.9s (ETA 0s)
+  [feat_concat_1024 P2 test_10k] N=10000 | PSNR=29.80 +/- 2.33 dB | 131.9s (13.19 ms/img)
+  [feat_concat_1024 Midpoint N=256] L1_vs_blend=0.06165 | PSNR_vs_blend=22.07 dB | TV_ratio=1.031 | OOB=0.0003
+  [feat_concat_1024 Pillar 2 Probes (50k->10k)] Linear=50.18% | 2-Layer MLP=60.78%
+
+--- Running Model: mlora_asym_1024 (latent_dim=1024) ---
+  [mlora_asym_1024 P1] step  2000/10000 | mse=0.004974 | batch_PSNR=23.63 dB | 138.3s
+  [mlora_asym_1024 P1] step  4000/10000 | mse=0.002622 | batch_PSNR=26.45 dB | 276.6s
+  [mlora_asym_1024 P1] step  6000/10000 | mse=0.001481 | batch_PSNR=28.87 dB | 414.9s
+  [mlora_asym_1024 P1] step  8000/10000 | mse=0.000976 | batch_PSNR=30.55 dB | 553.1s
+  [mlora_asym_1024 P1] step 10000/10000 | mse=0.000842 | batch_PSNR=31.23 dB | 691.4s
+    [mlora_asym_1024 P2 train_50k] batch   1/196 (256/50000) | running_PSNR=28.34 dB | 10.4s (ETA 2034s)
+    [mlora_asym_1024 P2 train_50k] batch  49/196 (12544/50000) | running_PSNR=28.40 dB | 511.0s (ETA 1533s)
+    [mlora_asym_1024 P2 train_50k] batch  98/196 (25088/50000) | running_PSNR=28.37 dB | 1022.0s (ETA 1022s)
+    [mlora_asym_1024 P2 train_50k] batch 147/196 (37632/50000) | running_PSNR=28.36 dB | 1533.0s (ETA 511s)
+    [mlora_asym_1024 P2 train_50k] batch 196/196 (50000/50000) | running_PSNR=28.37 dB | 2036.8s (ETA 0s)
+  [mlora_asym_1024 P2 train_50k] N=50000 | PSNR=28.37 +/- 2.29 dB | 2036.8s (40.74 ms/img)
+    [mlora_asym_1024 P2 test_10k] batch   1/40 (256/10000) | running_PSNR=28.29 dB | 10.4s (ETA 407s)
+    [mlora_asym_1024 P2 test_10k] batch  10/40 (2560/10000) | running_PSNR=28.37 dB | 104.3s (ETA 313s)
+    [mlora_asym_1024 P2 test_10k] batch  20/40 (5120/10000) | running_PSNR=28.37 dB | 208.6s (ETA 209s)
+    [mlora_asym_1024 P2 test_10k] batch  30/40 (7680/10000) | running_PSNR=28.39 dB | 312.9s (ETA 104s)
+    [mlora_asym_1024 P2 test_10k] batch  40/40 (10000/10000) | running_PSNR=28.38 dB | 407.6s (ETA 0s)
+  [mlora_asym_1024 P2 test_10k] N=10000 | PSNR=28.38 +/- 2.30 dB | 407.6s (40.76 ms/img)
+  [mlora_asym_1024 Midpoint N=256] L1_vs_blend=0.06344 | PSNR_vs_blend=21.99 dB | TV_ratio=0.860 | OOB=0.0000
+  [mlora_asym_1024 Pillar 2 Probes (50k->10k)] Linear=33.91% | 2-Layer MLP=39.88%
+
+--- Running Stop B-2 (2D): Gauss-Newton D_F vs D_F=I (1024 -> 512 SVD) ---
+  [Stop B-2 2D SVD 1024->512] unweighted_p0.0: Test PSNR = 26.883 dB
+  [Stop B-2 2D SVD 1024->512] gn_p0.5: Test PSNR = 27.347 dB
+  [Stop B-2 2D SVD 1024->512] gn_p1.0: Test PSNR = 27.198 dB
+
+--- Running Pillar 3 (2D): Unconditional 1D Flow Matching DiT + Reflow-2 (10k FID) ---
+  [2D Uncond DiT] step  7000/35000 | loss=1.6152 | 296.8s
+  [2D Uncond DiT] step 14000/35000 | loss=1.6068 | 593.1s
+  [2D Uncond DiT] step 21000/35000 | loss=1.5936 | 889.2s
+  [2D Uncond DiT] step 28000/35000 | loss=1.5640 | 1185.2s
+  [2D Uncond DiT] step 35000/35000 | loss=1.6155 | 1481.2s
+  [2D Reflow-2] Generating 25,000 exact teacher pairs (30-step Heun = 59 NFE)...
+  [2D Reflow-2] step  5000/15000 | loss=0.0011 | 1758.8s
+  [2D Reflow-2] step 10000/15000 | loss=0.0005 | 1970.6s
+  [2D Reflow-2] step 15000/15000 | loss=0.0004 | 2182.2s
+  [2D FID] Loading InceptionV3 and computing 10,000-image FID...
+Downloading: "https://download.pytorch.org/models/inception_v3_google-0cc3c7bd.pth" to /root/.cache/torch/hub/checkpoints/inception_v3_google-0cc3c7bd.pth
+
+  0%|          | 0.00/104M [00:00<?, ?B/s]
+ 20%|██        | 20.9M/104M [00:00<00:00, 218MB/s]
+ 42%|████▏     | 43.4M/104M [00:00<00:00, 228MB/s]
+ 63%|██████▎   | 65.8M/104M [00:00<00:00, 231MB/s]
+ 85%|████████▍ | 88.0M/104M [00:00<00:00, 232MB/s]
+100%|██████████| 104M/104M [00:00<00:00, 231MB/s] 
+/content/cfsd-v4/cfsd/option_a/kt1_cifar10_2d.py:760: DeprecationWarning: The `disp` argument is deprecated and will be removed in SciPy 1.18.0.
+  covmean, _ = linalg.sqrtm(sig1.dot(sig2), disp=False)
+  [2D Uncond 10k FID] Teacher (59 NFE) = 112.10 | Reflow-2 (4 NFE) = 117.22 | latent=0.178 ms + decode=0.202 ms
+  [VISUAL AUDITS SAVED] /content/work/run_logs/visual_audits/kt1_cifar10_recon_comparison.png, /content/work/run_logs/visual_audits/kt1_cifar10_midpoint_comparison.png, /content/work/run_logs/visual_audits/kt1_cifar10_uncond_gen_grid.png
+[RUN_LOG SAVED] /content/work/run_logs/20261211_040805_KT1_cifar10_2d_killtest.json (peak_vram=4.471 GB, wall=12775.66s)
+
+================ KT-1 SUMMARY VERDICTS ================
+{
+  "stop_a1_triggered": true,
+  "stop_a1_wa1024_psnr_db": 31.365,
+  "stop_a1_wa512_psnr_db": 29.073,
+  "stop_a1_wa1024_best_probe_pct": 59.92,
+  "stop_c1_2d_triggered": false,
+  "stop_c1_psnr_delta_wa_minus_fc": 1.561,
+  "stop_c1_lin_delta_wa_minus_fc": -3.9,
+  "stop_c1_mlp_delta_wa_minus_fc": -0.86,
+  "stop_c2_2d_triggered": false,
+  "stop_c2_psnr_delta_wa_minus_mlora": 2.988,
+  "stop_c2_midpoint_l1_ratio_mlora_over_wa": 1.57,
+  "stop_b2_2d_triggered": false
+}
