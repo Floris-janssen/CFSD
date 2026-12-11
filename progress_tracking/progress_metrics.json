@@ -1,36 +1,36 @@
 {
   "plan_source": "option_a_master_plan_iclr_neurips_main_track.md",
-  "last_updated": "2026-12-11T05:53:43+01:00",
-  "current_week": "Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM)",
+  "last_updated": "2026-12-11T10:48:50+01:00",
+  "current_week": "Completed: KT-1 (CIFAR-10 2D), KT-2 (3D Stop C-1/C-2 & VRAM), KT-3 (Full 677 & Stop B-1/B-2)",
   "phase0_kill_tests": {
     "full_677_p2_f1_pct": {
       "target_tmlr": 88.0,
       "target_iclr": 90.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 89.815,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "non_tuning_661_delta_pts": {
       "max_allowed": 1.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 0.775,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "full_677_vae_f1_uncond_pct": {
       "target_tmlr": 82.0,
       "target_iclr": 85.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 81.26,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "stage2_vs_direct512_f1_gain_pts": {
       "prune_if_le": 1.0,
       "target_iclr": 2.5,
-      "actual": null,
-      "log_ref": null
+      "actual": -3.656,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "fisher_vs_euclid_f1_gain_pts": {
       "prune_if_le": 0.5,
       "target_iclr": 2.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 10.841,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "chunked_inference_peak_vram_gb": {
       "target_tmlr": 4.0,
@@ -58,8 +58,8 @@
     },
     "chairs_677_f1_pct": {
       "target_iclr": 85.0,
-      "actual": null,
-      "log_ref": null
+      "actual": 81.26,
+      "log_ref": "LATEST_KT3_3d_full677_and_pruning.json"
     },
     "multicat_5class_p2_f1_pct": {
       "target_iclr": 85.0,
@@ -135,8 +135,8 @@
   "stop_conditions": {
     "stop_a1_2d_failure": "TRIGGERED",
     "stop_a2_3d_gen_ceiling": "PENDING",
-    "stop_b1_prune_stage2_vae": "PENDING",
-    "stop_b2_prune_fisher_df": "2D:PASS",
+    "stop_b1_prune_stage2_vae": "PASS (KEEP VAE)",
+    "stop_b2_prune_fisher_df": "2D:PASS | 3D:PASS (KEEP D_F)",
     "stop_c1_feature_concat_parity": "2D:PASS | 3D:PASS",
     "stop_c2_matched_mlora_parity": "2D:PASS | 3D:PASS"
   }

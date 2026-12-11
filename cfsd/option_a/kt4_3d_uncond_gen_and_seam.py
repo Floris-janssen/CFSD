@@ -243,6 +243,7 @@ def main():
     ap.add_argument("--train_shards", type=int, default=16)  # 2,048 chairs (reuses KT-3's 8 cached shards + 8 new shards)
     ap.add_argument("--dit_steps", type=int, default=35000)
     ap.add_argument("--reflow_steps", type=int, default=15000)
+    ap.add_argument("--pipeline_override", type=str, default="")
     args = ap.parse_args()
 
     set_seed(42)
@@ -267,7 +268,10 @@ def main():
     kt3_json = os.path.join(args.run_logs_dir, "LATEST_KT3_3d_full677_and_pruning.json")
     winner = "2stage_vae_gn_3d"
     use_gn = True
-    if os.path.exists(kt3_json):
+    if args.pipeline_override:
+        winner = args.pipeline_override
+        print(f"Using pipeline_override: winner={winner}", flush=True)
+    elif os.path.exists(kt3_json):
         v = json.load(open(kt3_json))["metrics"]["verdicts"]
         winner = v.get("winning_3d_pipeline", winner)
         use_gn = not v.get("stop_b2_3d_triggered", False)

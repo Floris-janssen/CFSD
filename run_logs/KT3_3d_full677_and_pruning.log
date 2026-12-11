@@ -1,0 +1,129 @@
+================ KT-3: FULL 677 AUDIT + STOP B-2 (D_F) + STOP B-1 (DIRECT 512-D WA) ================
+Loaded ALL 677 unseen official ShapeNetSDF validation chairs.
+
+--- KT-3A: Phase 2 Fitting (WA-1792) on Train + ALL 677 Val ---
+  [P2 p2_wa1792:train] shard 05/08 | Eik=0.1568 | 368.2s (ETA 18.4m)
+  [P2 p2_wa1792:train] shard 06/08 | Eik=0.1640 | 366.0s (ETA 12.2m)
+  [P2 p2_wa1792:train] shard 07/08 | Eik=0.1571 | 366.0s (ETA 6.1m)
+  [P2 p2_wa1792:train] shard 08/08 | Eik=0.1593 | 366.1s (ETA 0.0m)
+  [P2 p2_wa1792:val] shard 01/06 | Eik=0.1483 | 487.9s (ETA 40.7m)
+  [P2 p2_wa1792:val] shard 02/06 | Eik=0.1628 | 488.0s (ETA 32.5m)
+  [P2 p2_wa1792:val] shard 03/06 | Eik=0.1615 | 487.9s (ETA 24.4m)
+  [P2 p2_wa1792:val] shard 04/06 | Eik=0.1637 | 488.0s (ETA 16.3m)
+  [P2 p2_wa1792:val] shard 05/06 | Eik=0.1701 | 488.0s (ETA 8.1m)
+  [P2 p2_wa1792:val] shard 06/06 | Eik=0.1426 | 142.2s (ETA 0.0m)
+  [P2-WA1792-677] 200/677 (51.7s) | F@1%=90.12% IoU=80.12% 1C=75.0%
+  [P2-WA1792-677] 400/677 (102.5s) | F@1%=90.23% IoU=80.07% 1C=74.5%
+  [P2-WA1792-677] 600/677 (155.0s) | F@1%=90.00% IoU=80.02% 1C=73.2%
+  [P2-WA1792-677] 677/677 (175.5s) | F@1%=89.82% IoU=79.79% 1C=72.2%
+
+--- KT-3B (Part 1): Zero-VAE 512-D SVD (D_F=I vs p=0.5 vs p=1.0) on ALL 677 ---
+  [svd512_unweighted_DF_I] 200/677 (51.8s) | F@1%=69.97% IoU=57.95% 1C=63.0%
+  [svd512_unweighted_DF_I] 400/677 (103.2s) | F@1%=69.48% IoU=57.68% 1C=61.0%
+  [svd512_unweighted_DF_I] 600/677 (156.1s) | F@1%=69.65% IoU=57.84% 1C=58.5%
+  [svd512_unweighted_DF_I] 677/677 (176.6s) | F@1%=69.35% IoU=57.60% 1C=58.1%
+  [svd512_gn_p0.5] 200/677 (51.7s) | F@1%=78.51% IoU=64.67% 1C=61.5%
+  [svd512_gn_p0.5] 400/677 (103.0s) | F@1%=78.06% IoU=64.37% 1C=59.2%
+  [svd512_gn_p0.5] 600/677 (155.8s) | F@1%=78.02% IoU=64.45% 1C=57.7%
+  [svd512_gn_p0.5] 677/677 (176.3s) | F@1%=77.80% IoU=64.20% 1C=57.6%
+  [svd512_gn_p1.0] 200/677 (51.5s) | F@1%=82.15% IoU=68.25% 1C=64.5%
+  [svd512_gn_p1.0] 400/677 (102.4s) | F@1%=81.63% IoU=67.96% 1C=62.5%
+  [svd512_gn_p1.0] 600/677 (155.0s) | F@1%=81.60% IoU=67.98% 1C=61.2%
+  [svd512_gn_p1.0] 677/677 (175.5s) | F@1%=81.38% IoU=67.76% 1C=60.9%
+
+--- KT-3B (Part 2): Stop B-2 ([TODO-10]) Unconditional 512-D VAE Ablations (ALL 677) ---
+  [UncondVAE vae_gn_3d] ep 15/65 | val_IoU=82.16% val_L1=0.00836 | 27.4s
+  [UncondVAE vae_gn_3d] ep 30/65 | val_IoU=82.36% val_L1=0.00807 | 60.7s
+  [UncondVAE vae_gn_3d] ep 45/65 | val_IoU=82.83% val_L1=0.00798 | 94.0s
+  [UncondVAE vae_gn_3d] ep 60/65 | val_IoU=82.50% val_L1=0.00798 | 127.4s
+  [UncondVAE vae_gn_3d] ep 65/65 | val_IoU=82.85% val_L1=0.00799 | 139.2s
+  [UncondVAE vae_unweighted_3d] ep 15/65 | val_IoU=72.02% val_L1=0.01443 | 27.3s
+  [UncondVAE vae_unweighted_3d] ep 30/65 | val_IoU=72.41% val_L1=0.01375 | 60.7s
+  [UncondVAE vae_unweighted_3d] ep 45/65 | val_IoU=73.18% val_L1=0.01362 | 94.1s
+  [UncondVAE vae_unweighted_3d] ep 60/65 | val_IoU=72.42% val_L1=0.01361 | 127.5s
+  [UncondVAE vae_unweighted_3d] ep 65/65 | val_IoU=72.99% val_L1=0.01363 | 139.3s
+  [UncondVAE vae_gn_no3d] ep 15/65 | val_IoU=82.52% val_L1=0.00804 | 3.1s
+  [UncondVAE vae_gn_no3d] ep 30/65 | val_IoU=82.51% val_L1=0.00816 | 6.2s
+  [UncondVAE vae_gn_no3d] ep 45/65 | val_IoU=82.54% val_L1=0.00814 | 9.3s
+  [UncondVAE vae_gn_no3d] ep 60/65 | val_IoU=82.31% val_L1=0.00814 | 12.3s
+  [UncondVAE vae_gn_no3d] ep 65/65 | val_IoU=82.35% val_L1=0.00815 | 14.0s
+  [UncondVAE-GN-3D-677] 200/677 (51.5s) | F@1%=81.99% IoU=68.12% 1C=66.0%
+  [UncondVAE-GN-3D-677] 400/677 (102.5s) | F@1%=81.51% IoU=67.87% 1C=63.0%
+  [UncondVAE-GN-3D-677] 600/677 (155.0s) | F@1%=81.48% IoU=67.91% 1C=61.5%
+  [UncondVAE-GN-3D-677] 677/677 (175.4s) | F@1%=81.26% IoU=67.67% 1C=61.3%
+  [UncondVAE-Unweighted-3D-677] 200/677 (51.7s) | F@1%=71.12% IoU=58.93% 1C=61.0%
+  [UncondVAE-Unweighted-3D-677] 400/677 (102.9s) | F@1%=70.61% IoU=58.49% 1C=60.5%
+  [UncondVAE-Unweighted-3D-677] 600/677 (155.5s) | F@1%=70.72% IoU=58.67% 1C=59.2%
+  [UncondVAE-Unweighted-3D-677] 677/677 (175.9s) | F@1%=70.42% IoU=58.42% 1C=58.3%
+  [UncondVAE-GN-No3D-677] 200/677 (51.3s) | F@1%=81.76% IoU=67.86% 1C=65.0%
+  [UncondVAE-GN-No3D-677] 400/677 (102.2s) | F@1%=81.26% IoU=67.55% 1C=63.2%
+  [UncondVAE-GN-No3D-677] 600/677 (154.6s) | F@1%=81.21% IoU=67.56% 1C=61.0%
+  [UncondVAE-GN-No3D-677] 677/677 (174.9s) | F@1%=81.00% IoU=67.32% 1C=60.6%
+
+--- KT-3C: Stop B-1 ([TODO-5]/[TODO-9]): Direct 512-D Weight-Atoms (k_g=160, 8x44=512-D) ---
+[Phase 1 v4] Step 0250/10000 | ZeroL1=0.03525 SurfL1=0.05827 | Eik=0.5397 | RMS=0.124 | w_fro=[9.91, 7.69, 6.25] | 0.38m
+[Phase 1 v4] Step 1000/10000 | ZeroL1=0.01611 SurfL1=0.03163 | Eik=0.4914 | RMS=0.220 | w_fro=[10.45, 7.81, 6.17] | 1.53m
+[Phase 1 v4] Step 2000/10000 | ZeroL1=0.01370 SurfL1=0.02549 | Eik=0.3733 | RMS=0.303 | w_fro=[10.66, 8.1, 5.86] | 3.07m
+[Phase 1 v4] Step 3000/10000 | ZeroL1=0.01295 SurfL1=0.02192 | Eik=0.2792 | RMS=0.369 | w_fro=[11.1, 8.42, 5.51] | 4.62m
+[Phase 1 v4] Step 4000/10000 | ZeroL1=0.01152 SurfL1=0.01859 | Eik=0.2207 | RMS=0.417 | w_fro=[11.56, 8.48, 5.1] | 6.17m
+[Phase 1 v4] Step 5000/10000 | ZeroL1=0.01038 SurfL1=0.01605 | Eik=0.1811 | RMS=0.449 | w_fro=[12.02, 8.76, 4.94] | 7.72m
+[Phase 1 v4] Step 6000/10000 | ZeroL1=0.00922 SurfL1=0.01410 | Eik=0.1604 | RMS=0.469 | w_fro=[12.34, 9.05, 4.88] | 9.27m
+[Phase 1 v4] Step 7000/10000 | ZeroL1=0.00783 SurfL1=0.01193 | Eik=0.1448 | RMS=0.480 | w_fro=[12.59, 9.42, 5.02] | 10.82m
+[Phase 1 v4] Step 8000/10000 | ZeroL1=0.00694 SurfL1=0.01053 | Eik=0.1349 | RMS=0.485 | w_fro=[12.75, 9.74, 5.25] | 12.37m
+[Phase 1 v4] Step 9000/10000 | ZeroL1=0.00648 SurfL1=0.00986 | Eik=0.1308 | RMS=0.487 | w_fro=[12.85, 9.98, 5.61] | 13.92m
+[Phase 1 v4] Step 10000/10000 | ZeroL1=0.00603 SurfL1=0.00919 | Eik=0.1264 | RMS=0.488 | w_fro=[12.94, 10.17, 5.91] | 15.47m
+  [P2 p2_direct_wa512:train] shard 01/08 | Eik=0.1963 | 366.0s (ETA 42.7m)
+  [P2 p2_direct_wa512:train] shard 02/08 | Eik=0.1635 | 366.0s (ETA 36.6m)
+  [P2 p2_direct_wa512:train] shard 03/08 | Eik=0.1848 | 366.0s (ETA 30.5m)
+  [P2 p2_direct_wa512:train] shard 04/08 | Eik=0.1810 | 366.0s (ETA 24.4m)
+  [P2 p2_direct_wa512:train] shard 05/08 | Eik=0.1829 | 366.0s (ETA 18.3m)
+  [P2 p2_direct_wa512:train] shard 06/08 | Eik=0.1922 | 366.0s (ETA 12.2m)
+  [P2 p2_direct_wa512:train] shard 07/08 | Eik=0.1859 | 366.0s (ETA 6.1m)
+  [P2 p2_direct_wa512:train] shard 08/08 | Eik=0.1867 | 366.0s (ETA 0.0m)
+  [P2 p2_direct_wa512:val] shard 01/06 | Eik=0.1808 | 487.8s (ETA 40.7m)
+  [P2 p2_direct_wa512:val] shard 02/06 | Eik=0.1989 | 487.8s (ETA 32.5m)
+  [P2 p2_direct_wa512:val] shard 03/06 | Eik=0.1958 | 487.9s (ETA 24.4m)
+  [P2 p2_direct_wa512:val] shard 04/06 | Eik=0.1974 | 487.9s (ETA 16.3m)
+  [P2 p2_direct_wa512:val] shard 05/06 | Eik=0.2009 | 487.9s (ETA 8.1m)
+  [P2 p2_direct_wa512:val] shard 06/06 | Eik=0.1741 | 142.4s (ETA 0.0m)
+  [Direct-WA512-NoVAE-677] 200/677 (52.4s) | F@1%=85.37% IoU=75.66% 1C=79.0%
+  [Direct-WA512-NoVAE-677] 400/677 (104.0s) | F@1%=85.36% IoU=75.58% 1C=78.0%
+  [Direct-WA512-NoVAE-677] 600/677 (157.5s) | F@1%=85.14% IoU=75.49% 1C=76.5%
+  [Direct-WA512-NoVAE-677] 677/677 (178.4s) | F@1%=84.92% IoU=75.28% 1C=75.3%
+
+--- KT-3C (Gen): 3-Seed N=256 (128^3 MC) Uncond DiT: 2-Stage VAE vs Direct 512-D WA ---
+  [2stage_vae_gn_3d Uncond DiT] step  5000/25000 | loss=0.5431 | 203.8s
+  [2stage_vae_gn_3d Uncond DiT] step 10000/25000 | loss=0.2341 | 406.8s
+  [2stage_vae_gn_3d Uncond DiT] step 15000/25000 | loss=0.1858 | 609.6s
+  [2stage_vae_gn_3d Uncond DiT] step 20000/25000 | loss=0.2104 | 813.8s
+  [2stage_vae_gn_3d Uncond DiT] step 25000/25000 | loss=0.1013 | 1017.1s
+  [2stage_vae_gn_3d Gen Seed 101 N=256 128^3] 1-NNA=60.16% COV=44.14% MMD=10.1947 JSD=0.02262 1C=84.38%
+  [2stage_vae_gn_3d Gen Seed 202 N=256 128^3] 1-NNA=61.91% COV=44.53% MMD=10.2725 JSD=0.02282 1C=83.59%
+  [2stage_vae_gn_3d Gen Seed 303 N=256 128^3] 1-NNA=60.16% COV=43.75% MMD=9.8832 JSD=0.02074 1C=81.64%
+  [direct_wa512_novae Uncond DiT] step  5000/25000 | loss=0.6635 | 205.8s
+  [direct_wa512_novae Uncond DiT] step 10000/25000 | loss=0.3257 | 419.0s
+  [direct_wa512_novae Uncond DiT] step 15000/25000 | loss=0.1758 | 630.0s
+  [direct_wa512_novae Uncond DiT] step 20000/25000 | loss=0.1204 | 840.7s
+  [direct_wa512_novae Uncond DiT] step 25000/25000 | loss=0.1773 | 1050.9s
+  [direct_wa512_novae Gen Seed 101 N=256 128^3] 1-NNA=59.77% COV=46.48% MMD=10.0205 JSD=0.01913 1C=80.86%
+  [direct_wa512_novae Gen Seed 202 N=256 128^3] 1-NNA=56.84% COV=48.83% MMD=9.7732 JSD=0.02003 1C=78.91%
+  [direct_wa512_novae Gen Seed 303 N=256 128^3] 1-NNA=61.33% COV=48.44% MMD=9.9791 JSD=0.01977 1C=75.78%
+[RUN_LOG SAVED] /content/work/run_logs/20261211_094756_KT3_3d_full677_and_pruning.json (peak_vram=2.3125 GB, wall=15180.69s)
+
+================ KT-3 SUMMARY VERDICTS ================
+{
+  "phase0_p2_all677_f1_pct": 89.815,
+  "phase0_val16_vs_661_delta": 0.775,
+  "phase0_uncond_vae_all677_f1_pct": 81.26,
+  "stop_b2_3d_triggered": false,
+  "stop_b2_vae_f1_delta_gn_minus_unweighted": 10.841,
+  "stop_b2_svd_f1_delta_gn_minus_unweighted": 8.444,
+  "l3d_ablation_f1_delta_with3d_minus_no3d": 0.26,
+  "stop_b1_triggered": false,
+  "stop_b1_recon_f1_vae_minus_direct512": -3.656,
+  "stop_b1_gen_nna_gap": -1.43,
+  "stop_b1_gen_1comp_gap": 4.68,
+  "winning_3d_pipeline": "2stage_vae_gn_3d",
+  "baseline_3d_uncond_gen_1nna": 60.74,
+  "baseline_3d_uncond_gen_1comp": 83.2
+}
