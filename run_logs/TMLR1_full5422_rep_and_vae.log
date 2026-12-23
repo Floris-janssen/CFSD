@@ -1,0 +1,152 @@
+================ TMLR-1: FULL 5,422-CHAIR REPRESENTATION & STAGE 2 ABLATION SUITE ================
+Coordinate Scale Locked: unit_cube_[-0.5,0.5]
+Official Chair split: train=5422 (43 shards), val=677 (6 shards)
+
+--- TMLR-1.1: Full 5,422-Chair Phase 2 (WA-1792) ---
+  [P2-Full p2_wa1792:train] shard 09/43 | Eik=0.1612 | 368.9s (ETA 209.0m)
+  [P2-Full p2_wa1792:train] shard 10/43 | Eik=0.1631 | 366.0s (ETA 202.1m)
+  [P2-Full p2_wa1792:train] shard 11/43 | Eik=0.1637 | 366.0s (ETA 195.7m)
+  [P2-Full p2_wa1792:train] shard 12/43 | Eik=0.1524 | 366.0s (ETA 189.5m)
+  [P2-Full p2_wa1792:train] shard 13/43 | Eik=0.1530 | 366.0s (ETA 183.3m)
+  [P2-Full p2_wa1792:train] shard 14/43 | Eik=0.1615 | 366.0s (ETA 177.1m)
+  [P2-Full p2_wa1792:train] shard 15/43 | Eik=0.1576 | 366.0s (ETA 171.0m)
+  [P2-Full p2_wa1792:train] shard 16/43 | Eik=0.1590 | 366.0s (ETA 164.9m)
+  [P2-Full p2_wa1792:train] shard 17/43 | Eik=0.1649 | 366.0s (ETA 158.7m)
+  [P2-Full p2_wa1792:train] shard 18/43 | Eik=0.1617 | 366.0s (ETA 152.6m)
+  [P2-Full p2_wa1792:train] shard 19/43 | Eik=0.1561 | 366.0s (ETA 146.5m)
+  [P2-Full p2_wa1792:train] shard 20/43 | Eik=0.1688 | 366.0s (ETA 140.4m)
+  [P2-Full p2_wa1792:train] shard 21/43 | Eik=0.1615 | 366.0s (ETA 134.3m)
+  [P2-Full p2_wa1792:train] shard 22/43 | Eik=0.1600 | 366.0s (ETA 128.2m)
+  [P2-Full p2_wa1792:train] shard 23/43 | Eik=0.1591 | 366.0s (ETA 122.1m)
+  [P2-Full p2_wa1792:train] shard 24/43 | Eik=0.1696 | 366.0s (ETA 116.0m)
+  [P2-Full p2_wa1792:train] shard 25/43 | Eik=0.1588 | 366.0s (ETA 109.9m)
+  [P2-Full p2_wa1792:train] shard 26/43 | Eik=0.1625 | 366.0s (ETA 103.7m)
+  [P2-Full p2_wa1792:train] shard 27/43 | Eik=0.1582 | 366.0s (ETA 97.6m)
+  [P2-Full p2_wa1792:train] shard 28/43 | Eik=0.1691 | 366.0s (ETA 91.5m)
+  [P2-Full p2_wa1792:train] shard 29/43 | Eik=0.1510 | 366.0s (ETA 85.4m)
+  [P2-Full p2_wa1792:train] shard 30/43 | Eik=0.1505 | 366.0s (ETA 79.3m)
+  [P2-Full p2_wa1792:train] shard 31/43 | Eik=0.1629 | 366.0s (ETA 73.2m)
+  [P2-Full p2_wa1792:train] shard 32/43 | Eik=0.1526 | 366.0s (ETA 67.1m)
+  [P2-Full p2_wa1792:train] shard 33/43 | Eik=0.1552 | 366.0s (ETA 61.0m)
+  [P2-Full p2_wa1792:train] shard 34/43 | Eik=0.1487 | 366.0s (ETA 54.9m)
+  [P2-Full p2_wa1792:train] shard 35/43 | Eik=0.1643 | 366.0s (ETA 48.8m)
+  [P2-Full p2_wa1792:train] shard 36/43 | Eik=0.1555 | 366.0s (ETA 42.7m)
+  [P2-Full p2_wa1792:train] shard 37/43 | Eik=0.1496 | 366.0s (ETA 36.6m)
+  [P2-Full p2_wa1792:train] shard 38/43 | Eik=0.1530 | 366.0s (ETA 30.5m)
+  [P2-Full p2_wa1792:train] shard 39/43 | Eik=0.1642 | 366.0s (ETA 24.4m)
+  [P2-Full p2_wa1792:train] shard 40/43 | Eik=0.1556 | 366.0s (ETA 18.3m)
+  [P2-Full p2_wa1792:train] shard 41/43 | Eik=0.1512 | 366.0s (ETA 12.2m)
+  [P2-Full p2_wa1792:train] shard 42/43 | Eik=0.1620 | 366.0s (ETA 6.1m)
+  [P2-Full p2_wa1792:train] shard 43/43 | Eik=0.1595 | 132.5s (ETA 0.0m)
+  [Full-P2-WA1792-677] 200/677 (53.6s) | F@1%=90.10% IoU=80.12% 1C=75.0% (>=99%=92.5%)
+  [Full-P2-WA1792-677] 400/677 (106.5s) | F@1%=90.22% IoU=80.07% 1C=74.5% (>=99%=92.8%)
+  [Full-P2-WA1792-677] 600/677 (161.2s) | F@1%=90.01% IoU=80.02% 1C=73.2% (>=99%=91.8%)
+  [Full-P2-WA1792-677] 677/677 (182.5s) | F@1%=89.81% IoU=79.79% 1C=72.2% (>=99%=91.1%)
+
+--- TMLR-1.2: Full 5,422-Chair Phase 2 (Direct-WA-512, Zero VAE) ---
+  [P2-Full p2_direct_wa512:train] shard 09/43 | Eik=0.1909 | 365.5s (ETA 207.1m)
+  [P2-Full p2_direct_wa512:train] shard 10/43 | Eik=0.1927 | 365.7s (ETA 201.1m)
+  [P2-Full p2_direct_wa512:train] shard 11/43 | Eik=0.1958 | 365.7s (ETA 195.0m)
+  [P2-Full p2_direct_wa512:train] shard 12/43 | Eik=0.1803 | 365.7s (ETA 188.9m)
+  [P2-Full p2_direct_wa512:train] shard 13/43 | Eik=0.1846 | 365.6s (ETA 182.8m)
+  [P2-Full p2_direct_wa512:train] shard 14/43 | Eik=0.1952 | 365.7s (ETA 176.7m)
+  [P2-Full p2_direct_wa512:train] shard 15/43 | Eik=0.1878 | 365.7s (ETA 170.6m)
+  [P2-Full p2_direct_wa512:train] shard 16/43 | Eik=0.1886 | 365.6s (ETA 164.5m)
+  [P2-Full p2_direct_wa512:train] shard 17/43 | Eik=0.1994 | 365.7s (ETA 158.4m)
+  [P2-Full p2_direct_wa512:train] shard 18/43 | Eik=0.1891 | 365.7s (ETA 152.4m)
+  [P2-Full p2_direct_wa512:train] shard 19/43 | Eik=0.1862 | 365.7s (ETA 146.3m)
+  [P2-Full p2_direct_wa512:train] shard 20/43 | Eik=0.2044 | 365.7s (ETA 140.2m)
+  [P2-Full p2_direct_wa512:train] shard 21/43 | Eik=0.1907 | 365.6s (ETA 134.1m)
+  [P2-Full p2_direct_wa512:train] shard 22/43 | Eik=0.1913 | 365.7s (ETA 128.0m)
+  [P2-Full p2_direct_wa512:train] shard 23/43 | Eik=0.1877 | 365.6s (ETA 121.9m)
+  [P2-Full p2_direct_wa512:train] shard 24/43 | Eik=0.2003 | 365.7s (ETA 115.8m)
+  [P2-Full p2_direct_wa512:train] shard 25/43 | Eik=0.1895 | 365.6s (ETA 109.7m)
+  [P2-Full p2_direct_wa512:train] shard 26/43 | Eik=0.1932 | 365.7s (ETA 103.6m)
+  [P2-Full p2_direct_wa512:train] shard 27/43 | Eik=0.1868 | 365.7s (ETA 97.5m)
+  [P2-Full p2_direct_wa512:train] shard 28/43 | Eik=0.2026 | 365.7s (ETA 91.4m)
+  [P2-Full p2_direct_wa512:train] shard 29/43 | Eik=0.1796 | 365.7s (ETA 85.3m)
+  [P2-Full p2_direct_wa512:train] shard 30/43 | Eik=0.1799 | 365.6s (ETA 79.2m)
+  [P2-Full p2_direct_wa512:train] shard 31/43 | Eik=0.1944 | 365.7s (ETA 73.1m)
+  [P2-Full p2_direct_wa512:train] shard 32/43 | Eik=0.1804 | 365.7s (ETA 67.0m)
+  [P2-Full p2_direct_wa512:train] shard 33/43 | Eik=0.1839 | 365.7s (ETA 60.9m)
+  [P2-Full p2_direct_wa512:train] shard 34/43 | Eik=0.1744 | 365.6s (ETA 54.8m)
+  [P2-Full p2_direct_wa512:train] shard 35/43 | Eik=0.1951 | 365.6s (ETA 48.8m)
+  [P2-Full p2_direct_wa512:train] shard 36/43 | Eik=0.1875 | 365.6s (ETA 42.7m)
+  [P2-Full p2_direct_wa512:train] shard 37/43 | Eik=0.1781 | 365.7s (ETA 36.6m)
+  [P2-Full p2_direct_wa512:train] shard 38/43 | Eik=0.1814 | 365.6s (ETA 30.5m)
+  [P2-Full p2_direct_wa512:train] shard 39/43 | Eik=0.1980 | 365.7s (ETA 24.4m)
+  [P2-Full p2_direct_wa512:train] shard 40/43 | Eik=0.1859 | 365.7s (ETA 18.3m)
+  [P2-Full p2_direct_wa512:train] shard 41/43 | Eik=0.1770 | 365.7s (ETA 12.2m)
+  [P2-Full p2_direct_wa512:train] shard 42/43 | Eik=0.1926 | 365.7s (ETA 6.1m)
+  [P2-Full p2_direct_wa512:train] shard 43/43 | Eik=0.1960 | 132.3s (ETA 0.0m)
+  [Full-Direct-WA512-677] 200/677 (54.2s) | F@1%=85.38% IoU=75.66% 1C=79.0% (>=99%=94.5%)
+  [Full-Direct-WA512-677] 400/677 (107.7s) | F@1%=85.37% IoU=75.58% 1C=78.0% (>=99%=94.2%)
+  [Full-Direct-WA512-677] 600/677 (163.3s) | F@1%=85.13% IoU=75.49% 1C=76.5% (>=99%=93.5%)
+  [Full-Direct-WA512-677] 677/677 (185.1s) | F@1%=84.91% IoU=75.28% 1C=75.3% (>=99%=92.6%)
+  [Full-Direct-WA512-Noise15-677] 200/677 (54.0s) | F@1%=81.32% IoU=67.43% 1C=66.5% (>=99%=89.5%)
+  [Full-Direct-WA512-Noise15-677] 400/677 (107.1s) | F@1%=81.39% IoU=67.38% 1C=67.5% (>=99%=89.8%)
+  [Full-Direct-WA512-Noise15-677] 600/677 (161.9s) | F@1%=81.09% IoU=67.27% 1C=67.2% (>=99%=90.0%)
+  [Full-Direct-WA512-Noise15-677] 677/677 (183.5s) | F@1%=80.86% IoU=67.14% 1C=67.2% (>=99%=89.4%)
+
+--- TMLR-1.3: Zero-VAE SVD-512 Tempering Sweep (gn_gamma) + whiten_p Invariance Sanity Check ---
+  [Math Sanity Check] Zero-VAE SVD invariance to whiten_p: max|rec(p=0.5)-rec(p=0.0)|=4.05e-06, max|rec(p=1.0)-rec(p=0.0)|=4.29e-06
+  [svd512_gn_gamma_0.00] 200/677 (53.5s) | F@1%=75.99% IoU=62.53% 1C=65.0% (>=99%=82.0%)
+  [svd512_gn_gamma_0.00] 400/677 (106.5s) | F@1%=75.52% IoU=62.27% 1C=61.8% (>=99%=79.2%)
+  [svd512_gn_gamma_0.00] 600/677 (161.0s) | F@1%=75.49% IoU=62.19% 1C=60.2% (>=99%=79.7%)
+  [svd512_gn_gamma_0.00] 677/677 (182.3s) | F@1%=75.21% IoU=61.95% 1C=60.4% (>=99%=79.3%)
+  [svd512_gn_gamma_0.25] 200/677 (53.4s) | F@1%=83.35% IoU=69.19% 1C=63.5% (>=99%=86.0%)
+  [svd512_gn_gamma_0.25] 400/677 (106.1s) | F@1%=82.88% IoU=68.97% 1C=62.5% (>=99%=83.8%)
+  [svd512_gn_gamma_0.25] 600/677 (160.6s) | F@1%=82.93% IoU=68.99% 1C=62.0% (>=99%=84.5%)
+  [svd512_gn_gamma_0.25] 677/677 (181.7s) | F@1%=82.68% IoU=68.72% 1C=62.0% (>=99%=84.0%)
+  [svd512_gn_gamma_0.50] 200/677 (53.0s) | F@1%=85.46% IoU=71.96% 1C=69.0% (>=99%=85.0%)
+  [svd512_gn_gamma_0.50] 400/677 (105.6s) | F@1%=85.06% IoU=71.63% 1C=64.8% (>=99%=84.8%)
+  [svd512_gn_gamma_0.50] 600/677 (159.8s) | F@1%=85.08% IoU=71.66% 1C=64.3% (>=99%=85.2%)
+  [svd512_gn_gamma_0.50] 677/677 (181.1s) | F@1%=84.82% IoU=71.40% 1C=64.3% (>=99%=84.8%)
+  [svd512_gn_gamma_1.00] 200/677 (53.1s) | F@1%=84.27% IoU=70.35% 1C=63.0% (>=99%=83.0%)
+  [svd512_gn_gamma_1.00] 400/677 (105.8s) | F@1%=84.04% IoU=70.15% 1C=62.5% (>=99%=84.0%)
+  [svd512_gn_gamma_1.00] 600/677 (160.0s) | F@1%=83.96% IoU=70.17% 1C=63.5% (>=99%=84.2%)
+  [svd512_gn_gamma_1.00] 677/677 (181.4s) | F@1%=83.71% IoU=69.93% 1C=62.9% (>=99%=83.9%)
+
+--- TMLR-1 VAE: vae_gn_p050_l3d (use_gn=True, use_3d=True, whiten_p=0.5, N_train=5422) ---
+  [vae_gn_p050_l3d] ep 15/90 | val_IoU=87.20% val_L1=0.00551 | 138.9s
+  [vae_gn_p050_l3d] ep 30/90 | val_IoU=87.60% val_L1=0.00526 | 309.8s
+  [vae_gn_p050_l3d] ep 45/90 | val_IoU=88.16% val_L1=0.00509 | 480.9s
+  [vae_gn_p050_l3d] ep 60/90 | val_IoU=88.16% val_L1=0.00502 | 651.9s
+  [vae_gn_p050_l3d] ep 75/90 | val_IoU=88.24% val_L1=0.00496 | 822.9s
+  [vae_gn_p050_l3d] ep 90/90 | val_IoU=88.19% val_L1=0.00494 | 994.0s
+  [vae_gn_p050_l3d-Clean677] 200/677 (53.1s) | F@1%=86.21% IoU=73.14% 1C=66.5% (>=99%=89.0%)
+  [vae_gn_p050_l3d-Clean677] 400/677 (105.7s) | F@1%=85.81% IoU=72.80% 1C=65.2% (>=99%=87.2%)
+  [vae_gn_p050_l3d-Clean677] 600/677 (159.9s) | F@1%=85.77% IoU=72.74% 1C=64.2% (>=99%=87.0%)
+  [vae_gn_p050_l3d-Clean677] 677/677 (181.1s) | F@1%=85.54% IoU=72.47% 1C=64.1% (>=99%=86.7%)
+  [vae_gn_p050_l3d-Noise15-677] 200/677 (52.7s) | F@1%=69.93% IoU=57.10% 1C=62.0% (>=99%=80.5%)
+  [vae_gn_p050_l3d-Noise15-677] 400/677 (105.1s) | F@1%=69.57% IoU=57.25% 1C=58.8% (>=99%=79.2%)
+  [vae_gn_p050_l3d-Noise15-677] 600/677 (158.9s) | F@1%=69.82% IoU=57.48% 1C=58.8% (>=99%=79.5%)
+  [vae_gn_p050_l3d-Noise15-677] 677/677 (179.9s) | F@1%=69.53% IoU=57.31% 1C=58.1% (>=99%=78.6%)
+
+--- TMLR-1 VAE: vae_gn_p050_nol3d (use_gn=True, use_3d=False, whiten_p=0.5, N_train=5422) ---
+  [vae_gn_p050_nol3d] ep 15/90 | val_IoU=86.39% val_L1=0.00611 | 11.9s
+  [vae_gn_p050_nol3d] ep 30/90 | val_IoU=86.19% val_L1=0.00621 | 23.8s
+  [vae_gn_p050_nol3d] ep 45/90 | val_IoU=86.41% val_L1=0.00627 | 35.9s
+  [vae_gn_p050_nol3d] ep 60/90 | val_IoU=86.20% val_L1=0.00631 | 47.8s
+  [vae_gn_p050_nol3d] ep 75/90 | val_IoU=86.25% val_L1=0.00635 | 59.8s
+  [vae_gn_p050_nol3d] ep 90/90 | val_IoU=86.53% val_L1=0.00635 | 71.9s
+  [vae_gn_p050_nol3d-Clean677] 200/677 (52.8s) | F@1%=84.83% IoU=71.37% 1C=68.5% (>=99%=86.5%)
+  [vae_gn_p050_nol3d-Clean677] 400/677 (105.2s) | F@1%=84.42% IoU=71.07% 1C=66.2% (>=99%=85.5%)
+  [vae_gn_p050_nol3d-Clean677] 600/677 (159.2s) | F@1%=84.38% IoU=71.00% 1C=65.3% (>=99%=85.8%)
+  [vae_gn_p050_nol3d-Clean677] 677/677 (180.3s) | F@1%=84.16% IoU=70.73% 1C=65.0% (>=99%=84.8%)
+  [vae_gn_p050_nol3d-Noise15-677] 200/677 (52.7s) | F@1%=68.60% IoU=56.28% 1C=59.0% (>=99%=77.0%)
+  [vae_gn_p050_nol3d-Noise15-677] 400/677 (105.3s) | F@1%=68.37% IoU=56.60% 1C=57.2% (>=99%=78.0%)
+  [vae_gn_p050_nol3d-Noise15-677] 600/677 (159.3s) | F@1%=68.63% IoU=56.83% 1C=57.3% (>=99%=79.3%)
+  [vae_gn_p050_nol3d-Noise15-677] 677/677 (180.3s) | F@1%=68.36% IoU=56.67% 1C=58.1% (>=99%=78.9%)
+
+--- TMLR-1 VAE: vae_dfI_p050_l3d (use_gn=False, use_3d=True, whiten_p=0.5, N_train=5422) ---
+  [vae_dfI_p050_l3d] ep 15/90 | val_IoU=80.74% val_L1=0.00862 | 138.8s
+  [vae_dfI_p050_l3d] ep 30/90 | val_IoU=82.19% val_L1=0.00780 | 309.5s
+  [vae_dfI_p050_l3d] ep 45/90 | val_IoU=83.02% val_L1=0.00758 | 480.4s
+  [vae_dfI_p050_l3d] ep 60/90 | val_IoU=83.38% val_L1=0.00745 | 651.3s
+  [vae_dfI_p050_l3d] ep 75/90 | val_IoU=82.74% val_L1=0.00739 | 822.2s
+  [vae_dfI_p050_l3d] ep 90/90 | val_IoU=83.01% val_L1=0.00734 | 993.1s
+  [vae_dfI_p050_l3d-Clean677] 200/677 (52.8s) | F@1%=82.33% IoU=68.58% 1C=66.0% (>=99%=86.0%)
+  [vae_dfI_p050_l3d-Clean677] 400/677 (105.1s) | F@1%=81.72% IoU=68.06% 1C=64.0% (>=99%=83.8%)
+  [vae_dfI_p050_l3d-Clean677] 600/677 (159.1s) | F@1%=81.74% IoU=68.05% 1C=61.7% (>=99%=83.0%)
+  [vae_dfI_p050_l3d-Clean677] 677/677 (180.1s) | F@1%=81.54% IoU=67.81% 1C=61.2% (>=99%=82.1%)

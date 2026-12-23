@@ -93,6 +93,7 @@ def train_uncond_dit(Z_norm: torch.Tensor, w_energy: torch.Tensor, ckpt_path: st
 
     reset_vram()
     t0 = time.time()
+    early_stop_reason = None
     for step in range(1, steps + 1):
         idx = torch.randint(0, N, (batch_size,), device=device)
         z1 = Z_dev[idx]
@@ -104,6 +105,10 @@ def train_uncond_dit(Z_norm: torch.Tensor, w_energy: torch.Tensor, ckpt_path: st
         with torch.amp.autocast("cuda", dtype=amp_dtype):
             v_pred = dit(zt, t)
             loss = (F.smooth_l1_loss(v_pred, v_tgt, beta=1.5, reduction="none") * w_dev[None, :]).mean()
+        if not torch.isfinite(loss):
+            early_stop_reason = f"non_finite_loss_at_step_{step}"
+            print(f"  [{name}] EARLY STOP: {early_stop_reason}", flush=True)
+            break
         loss.backward()
         torch.nn.utils.clip_grad_norm_(dit.parameters(), 1.0)
         opt.step(); sched.step()
@@ -113,12 +118,17 @@ def train_uncond_dit(Z_norm: torch.Tensor, w_energy: torch.Tensor, ckpt_path: st
                 pe.lerp_(p, ema_decay)
         if step % max(1, steps // 5) == 0 or step == steps:
             print(f"  [{name}] step {step:5d}/{steps} | loss={loss.item():.4f} | {time.time()-t0:.1f}s", flush=True)
+        if step == 15000 and float(loss.item()) > 0.90:
+            early_stop_reason = f"loss_stalled_above_0.90_at_15k ({loss.item():.4f})"
+            print(f"  [{name}] EARLY STOP: {early_stop_reason}", flush=True)
+            break
 
     wall = round(time.time() - t0, 2)
     pvram = peak_vram_gb()
     ema.eval()
     safe_torch_save({"ema": ema.state_dict(), "dim": dim, "depth": depth, "heads": heads,
-                     "train_wall_sec": wall, "train_peak_vram_gb": pvram}, ckpt_path)
+                     "train_wall_sec": wall, "train_peak_vram_gb": pvram,
+                     "early_stop_reason": early_stop_reason}, ckpt_path)
     return ema, wall, pvram
 
 
@@ -383,9 +393,9 @@ def run_spatial_swap_32pairs_locality(inr: FastLocalizedINR_V4, val_codes: torch
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", type=str, default="/content/work/data_cache/chair")
-    ap.add_argument("--wa1792_p1_ckpt", type=str, default="/content/work/rebuttal_v5/stage0_cfsd_v4/phase1_cfsd_v4.pt")
-    ap.add_argument("--wa512_p1_ckpt", type=str, default="/content/work/option_a_kt3/phase1_direct_wa512.pt")
-    ap.add_argument("--kt3_dir", type=str, default="/content/work/option_a_kt3")
+    ap.add_argument("--wa1792_p1_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/phase1_wa1792.pt")
+    ap.add_argument("--wa512_p1_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/phase1_direct_wa512.pt")
+    ap.add_argument("--kt3_dir", type=str, default="/content/work/tmlr_phase1/p2_cache")
     ap.add_argument("--tmlr1_dir", type=str, default="/content/work/tmlr_phase1/tmlr1")
     ap.add_argument("--work_dir", type=str, default="/content/work/tmlr_phase1/tmlr2")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")

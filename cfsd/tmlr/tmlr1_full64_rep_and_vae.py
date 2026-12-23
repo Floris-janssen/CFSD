@@ -34,6 +34,7 @@ from cfsd.io_utils import cleanup_gpu, get_device_and_amp, get_git_commit, load_
 from cfsd.metrics import surface_eikonal_mae
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.models.phase3_spectral_vae import SVDSkipFisherKLVAE
+from cfsd.trainers.phase1_trainer import train_phase1_v4
 from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
 from cfsd.trainers.phase3_trainer import curvature_adaptive_surface_distill
 from cfsd.rebuttal.w1_full_eval_and_latency import extract_mesh_narrowband
@@ -313,6 +314,8 @@ def train_and_eval_uncond_vae_full(fast_inr, p2_ds: dict, cfg_p3: dict, gt_all, 
         reset_vram()
         t0 = time.time()
         best_iou, best_sd, ema_ratio, gstep = -1.0, None, None, 0
+        no_improve_evals = 0
+        early_stopped_epoch = None
         for ep in range(1, epochs + 1):
             vae.train()
             fa = 0.0 if (not use_3d_distill or ep < 4) else (0.90 * ((ep - 3) / 13.0) if ep <= 16 else 0.90)
@@ -334,9 +337,15 @@ def train_and_eval_uncond_vae_full(fast_inr, p2_ds: dict, cfg_p3: dict, gt_all, 
                     loss = l_rec + (fa * ema_ratio) * l_func + kl_w * l_kl
                 else:
                     loss = l_rec + kl_w * l_kl
+                if not torch.isfinite(loss):
+                    print(f"  [{name}] EARLY STOP at ep {ep}: non-finite loss!", flush=True)
+                    early_stopped_epoch = ep
+                    break
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(vae.parameters(), 2.0)
                 opt.step()
+            if early_stopped_epoch is not None:
+                break
             sched.step()
             if ep % 15 == 0 or ep == epochs:
                 vae.eval()
@@ -348,10 +357,20 @@ def train_and_eval_uncond_vae_full(fast_inr, p2_ds: dict, cfg_p3: dict, gt_all, 
                         _, l1v, iouv = curvature_adaptive_surface_distill(fast_inr, rec, cn, cm_dev, cs_dev, float(cfg_p3["asym_w"]), amp_dtype)
                         vl1 += l1v; viou += iouv
                 viou /= max(1, len(va_loader)); vl1 /= max(1, len(va_loader))
-                if viou > best_iou:
+                if viou >= best_iou + 0.0005:
                     best_iou = viou
                     best_sd = {k: v.detach().cpu().clone() for k, v in vae.state_dict().items()}
-                print(f"  [{name}] ep {ep:02d}/{epochs} | val_IoU={100*viou:.2f}% val_L1={vl1:.5f} | {time.time()-t0:.1f}s", flush=True)
+                    no_improve_evals = 0
+                else:
+                    if best_sd is None:
+                        best_iou = viou
+                        best_sd = {k: v.detach().cpu().clone() for k, v in vae.state_dict().items()}
+                    no_improve_evals += 1
+                print(f"  [{name}] ep {ep:02d}/{epochs} | val_IoU={100*viou:.2f}% (best={100*best_iou:.2f}%, stall={no_improve_evals}) val_L1={vl1:.5f} | {time.time()-t0:.1f}s", flush=True)
+                if ep >= 45 and no_improve_evals >= 2:
+                    early_stopped_epoch = ep
+                    print(f"  [{name}] EARLY STOPPED cleanly at ep {ep} (no >=0.05% val_IoU gain for 2 evals).", flush=True)
+                    break
         train_vram = peak_vram_gb()
         train_sec = time.time() - t0
         vae.load_state_dict(best_sd); vae.eval()
@@ -363,6 +382,7 @@ def train_and_eval_uncond_vae_full(fast_inr, p2_ds: dict, cfg_p3: dict, gt_all, 
         safe_torch_save({
             "model_state_dict": best_sd, "train_latents": tr_lats, "val_latents": va_lats,
             "val_rec_codes": va_recs, "train_peak_vram_gb": train_vram, "train_wall_sec": round(train_sec, 2),
+            "early_stopped_epoch": early_stopped_epoch,
             "whiten_p": whiten_p, "use_gn": use_gn, "use_3d_distill": use_3d_distill,
         }, best_p)
 
@@ -399,6 +419,7 @@ def train_and_eval_uncond_vae_full(fast_inr, p2_ds: dict, cfg_p3: dict, gt_all, 
         "train_n": int(tr_norm.shape[0]),
         "train_peak_vram_gb": train_vram,
         "train_wall_sec": round(train_sec, 2),
+        "early_stopped_epoch": ck.get("early_stopped_epoch"),
         "clean_677": clean_eval,
         "noise15_677": noisy_eval,
         "latent_geometry": geom_stats,
@@ -598,9 +619,9 @@ def run_global_dense_7441_baseline(idx_d: dict, cfg: dict, gt_all, sf_all, out_d
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", type=str, default="/content/work/data_cache/chair")
-    ap.add_argument("--wa1792_p1_ckpt", type=str, default="/content/work/rebuttal_v5/stage0_cfsd_v4/phase1_cfsd_v4.pt")
-    ap.add_argument("--wa512_p1_ckpt", type=str, default="/content/work/option_a_kt3/phase1_direct_wa512.pt")
-    ap.add_argument("--kt3_dir", type=str, default="/content/work/option_a_kt3")
+    ap.add_argument("--wa1792_p1_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/phase1_wa1792.pt")
+    ap.add_argument("--wa512_p1_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/phase1_direct_wa512.pt")
+    ap.add_argument("--kt3_dir", type=str, default="/content/work/tmlr_phase1/p2_cache")
     ap.add_argument("--work_dir", type=str, default="/content/work/tmlr_phase1/tmlr1")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
     ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
@@ -620,17 +641,39 @@ def main():
     gt_all, sf_all = load_all_val_gt_surf(idx_d)
     print(f"Official Chair split: train={sum(s['count'] for s in idx_d['splits']['train']['shards'])} ({len(idx_d['splits']['train']['shards'])} shards), val={gt_all.shape[0]} ({len(idx_d['splits']['val']['shards'])} shards)", flush=True)
 
-    # 1. Full 5,422-chair Phase 2 for WA-1792 (reuses KT-3 shards 0..7 + all 6 val shards!)
+    # Auto-train Phase 1 checkpoints if missing (fresh VM recovery)
+    def _ensure_p1(ckpt_path: str, k_glob: int, k_loc: int, steps: int, tag: str):
+        if os.path.exists(ckpt_path):
+            print(f"  [Phase 1 {tag}] Using existing checkpoint: {ckpt_path}", flush=True)
+            return ckpt_path
+        os.makedirs(os.path.dirname(os.path.abspath(ckpt_path)), exist_ok=True)
+        print(f"  [Phase 1 {tag}] Missing {ckpt_path} -> training {steps} steps on 1,024 train chairs...", flush=True)
+        gts, sfs, uns = [], [], []
+        for sh in idx_d["splits"]["train"]["shards"][:8]:
+            d = safe_load(sh["shard_pt"])
+            gts.append(d["gt"].float()); sfs.append(d["surf"].float()); uns.append(d["unif"].float())
+        tr_gt1k, tr_sf1k, tr_un1k = torch.cat(gts)[:1024], torch.cat(sfs)[:1024], torch.cat(uns)[:1024]
+        cfg_p1 = dict(cfg["phase1"])
+        cfg_p1["k_global"] = k_glob
+        cfg_p1["k_local"] = k_loc
+        cfg_p1["steps"] = steps
+        train_phase1_v4(tr_gt1k, tr_sf1k, tr_un1k, cfg_p1, ckpt_path, latest_path=ckpt_path + ".latest.pt", device=device)
+        return ckpt_path
+
+    wa1792_ckpt = _ensure_p1(args.wa1792_p1_ckpt, 512, 160, 12000, "WA-1792")
+    wa512_ckpt = _ensure_p1(args.wa512_p1_ckpt, 160, 44, 10000, "Direct-WA-512")
+
+    # 1. Full 5,422-chair Phase 2 for WA-1792 (reuses cached shards!)
     print("\n--- TMLR-1.1: Full 5,422-Chair Phase 2 (WA-1792) ---", flush=True)
-    p2_1792 = fit_phase2_full(args.wa1792_p1_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_wa1792"), cfg["phase2"], compute_fisher_train=True, device=device)
-    inr_1792 = FastLocalizedINR_V4.from_checkpoint(args.wa1792_p1_ckpt, device=device)
+    p2_1792 = fit_phase2_full(wa1792_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_wa1792"), cfg["phase2"], compute_fisher_train=True, device=device)
+    inr_1792 = FastLocalizedINR_V4.from_checkpoint(wa1792_ckpt, device=device)
     m_p2_1792 = eval_all677_unitcube(inr_1792, p2_1792["val_codes"].float(), gt_all, sf_all, "Full-P2-WA1792-677", device, amp_dtype)
     geom_1792 = representation_geometry_stats(p2_1792["train_codes"].float(), p2_1792["val_codes"].float(), gt_all)
 
-    # 2. Full 5,422-chair Phase 2 for Direct-WA-512 (ZERO VAE; reuses KT-3 shards 0..7 + all 6 val shards!)
+    # 2. Full 5,422-chair Phase 2 for Direct-WA-512 (ZERO VAE; reuses cached shards!)
     print("\n--- TMLR-1.2: Full 5,422-Chair Phase 2 (Direct-WA-512, Zero VAE) ---", flush=True)
-    p2_512 = fit_phase2_full(args.wa512_p1_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_direct_wa512"), cfg["phase2"], compute_fisher_train=False, device=device)
-    inr_512 = FastLocalizedINR_V4.from_checkpoint(args.wa512_p1_ckpt, device=device)
+    p2_512 = fit_phase2_full(wa512_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_direct_wa512"), cfg["phase2"], compute_fisher_train=False, device=device)
+    inr_512 = FastLocalizedINR_V4.from_checkpoint(wa512_ckpt, device=device)
     m_p2_512 = eval_all677_unitcube(inr_512, p2_512["val_codes"].float(), gt_all, sf_all, "Full-Direct-WA512-677", device, amp_dtype)
     # +15% noise stress test on Direct-WA-512 (all 677)
     g_n = torch.Generator().manual_seed(777)

@@ -335,14 +335,23 @@ def run_mlora_asym_677_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
         return json.load(open(rep_p))
     print("\n--- [TMLR-4.4] Pretrained Localized Bilinear mLoRA-Asym (CVPR 2026) on ALL 677 + DiT ---", flush=True)
     t_gpu0 = time.time()
-    d_ck = safe_load(kt2_mlora_ckpt, map_location=device)
-    init_mu = torch.zeros(8, 3)
+    from cfsd.trainers.phase1_trainer import _kmeans_3d_anchors
+    from cfsd.option_a.kt2_3d_conceptual_and_vram import train_phase1_3d_baseline
+    surf_pool = tr_gt[:1024, ::16, :].reshape(-1, 3).float().cpu().numpy()
+    init_mu = _kmeans_3d_anchors(surf_pool, k=8)
     ml_model = PretrainedBilinearMLoRA3DINR(
         hidden_dim=384, num_hidden=3, r_in=32, r_global=40, num_anchors=8, r_local=20,
         k_global=512, k_local=160, init_anchors_mu=init_mu,
     ).to(device)
-    ml_model.load_state_dict(d_ck["state_dict"]); ml_model.eval(); ml_model.freeze_bases_()
-    ml_mean = d_ck["train_code_mean"].float()
+    if os.path.exists(kt2_mlora_ckpt):
+        d_ck = safe_load(kt2_mlora_ckpt, map_location=device)
+        ml_model.load_state_dict(d_ck["state_dict"]); ml_model.eval(); ml_model.freeze_bases_()
+        ml_mean = d_ck["train_code_mean"].float()
+        p1_sec = d_ck.get("p1_sec", 0.0)
+    else:
+        print(f"  [mLoRA-Asym] Missing {kt2_mlora_ckpt} -> training 12,000 Phase 1 steps on 1,024 chairs...", flush=True)
+        ml_mean, p1_sec = train_phase1_3d_baseline(ml_model, tr_gt[:1024], tr_sf[:1024], tr_un[:1024], cfg["phase1"], "mLoRA-Asym-1792", is_bilinear=True, steps=12000, device=device)
+        safe_torch_save({"state_dict": ml_model.state_dict(), "train_code_mean": ml_mean, "p1_sec": p1_sec}, kt2_mlora_ckpt)
 
     def _fit_ml(gx, sx, ux, tag, steps_n):
         c_p = os.path.join(out_dir, f"codes_{tag}.pt")
@@ -376,7 +385,7 @@ def run_mlora_asym_677_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
         lambda z: (z @ V512_d) * cs_d + mu_d, ml_model, gt_ref_256_uc, M_rr_uc, "mLoRA-Asym-59NFE", None, device, amp_dtype
     )
     rep = {"method": "Pretrained Localized mLoRA-Asym (CVPR 2026)", "latent_dim": 1792, "coord_scale": COORD_SCALE_TAG,
-           "train_gpu_hours": round((time.time() - t_gpu0) / 3600.0 + d_ck.get("p1_sec", 0.0) / 3600.0, 3),
+           "train_gpu_hours": round((time.time() - t_gpu0) / 3600.0 + p1_sec / 3600.0, 3),
            "infer_peak_vram_gb": inf_vram, "e2e_128_nb_ms": e2e_ms,
            "recon_all677": recon, "gen_3seed256": gen}
     with open(rep_p, "w") as f:
@@ -387,7 +396,7 @@ def run_mlora_asym_677_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data_dir", type=str, default="/content/work/data_cache/chair")
-    ap.add_argument("--kt2_mlora_ckpt", type=str, default="/content/work/option_a_kt2/mlora_asym_1792_p1.pt")
+    ap.add_argument("--kt2_mlora_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/mlora_asym_1792_p1.pt")
     ap.add_argument("--work_dir", type=str, default="/content/work/tmlr_phase1/tmlr4")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
     ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
