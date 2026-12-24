@@ -23,7 +23,7 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
 import trimesh
 
-from cfsd.io_utils import cleanup_gpu, get_device_and_amp, load_yaml_config, safe_load, safe_torch_save
+from cfsd.io_utils import cleanup_gpu, get_device_and_amp, load_yaml_config, make_grad_scaler, safe_load, safe_torch_save
 from cfsd.metrics import surface_eikonal_mae
 from cfsd.rebuttal.w4_external_baselines import (
     SpatialFunctaINR, CompactHyperMLP, ExplicitTriplaneSDFVAE, _fit_generic_sdf_codes
@@ -84,6 +84,7 @@ def run_spatial_functa_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
                                  {"params": [z_bank], "lr": 1.5e-2, "weight_decay": 1e-3}])
         steps = 10000
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-4)
+        scaler = make_grad_scaler(enabled=(amp_dtype == torch.float16))
         gt_d, sf_d, un_d = tr_gt[:N_p1].to(device), tr_sf[:N_p1].to(device), tr_un[:N_p1].to(device)
         model.train()
         for st in range(1, steps + 1):
@@ -100,8 +101,14 @@ def run_spatial_functa_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
                 ls = (ds_.abs() * torch.where((ss < 0) & (ds_ > 0), 2.8, 1.0)).mean()
                 lu = F.l1_loss(model(pu, z), su)
                 loss = 3.5 * lz + 2.5 * ls + lu + 3e-4 * z.pow(2).mean()
-            loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step(); sched.step()
+            old_sc = scaler.get_scale() if scaler.is_enabled() else 1.0
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            scaler.step(opt)
+            scaler.update()
+            if (not scaler.is_enabled()) or (scaler.get_scale() >= old_sc):
+                sched.step()
             if st % 2500 == 0 or st == steps:
                 print(f"  [SpatialFuncta P1] step {st}/{steps} | ZeroL1={lz.item():.5f}", flush=True)
         model.eval()
@@ -162,6 +169,7 @@ def run_explicit_triplane_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_
         opt = torch.optim.AdamW(tri.parameters(), lr=1e-3, weight_decay=1e-4)
         epochs = 60
         sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs, eta_min=5e-5)
+        scaler = make_grad_scaler(enabled=(amp_dtype == torch.float16))
         ds = TensorDataset(tr_gt, tr_sf, tr_un)
         dl = DataLoader(ds, batch_size=32, shuffle=True, drop_last=True)
         tri.train()
@@ -182,7 +190,11 @@ def run_explicit_triplane_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_
                     lu = (tri.query_planes(planes, ub[:, iu, :3]) - ub[:, iu, 3:]).abs().mean()
                     kl = -0.5 * torch.mean(1.0 + lv - mu.pow(2) - lv.exp())
                     loss = 3.5 * lz + 2.5 * ls + lu + kl_w * kl
-                loss.backward(); torch.nn.utils.clip_grad_norm_(tri.parameters(), 2.0); opt.step()
+                scaler.scale(loss).backward()
+                scaler.unscale_(opt)
+                torch.nn.utils.clip_grad_norm_(tri.parameters(), 2.0)
+                scaler.step(opt)
+                scaler.update()
             sched.step()
             if ep % 15 == 0 or ep == epochs:
                 print(f"  [TriplaneSDF VAE] ep {ep:02d}/{epochs} | ZeroL1={lz.item():.5f}", flush=True)
@@ -255,6 +267,7 @@ def run_hyperdiffusion_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
     opt = torch.optim.AdamW(dit.parameters(), lr=3e-4, weight_decay=1e-4)
     steps = 25000
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-5)
+    scaler = make_grad_scaler(enabled=(amp_dtype == torch.float16))
     for st in range(1, steps + 1):
         idx = torch.randint(0, Z_norm.shape[0], (128,), device=device)
         z1 = Z_norm[idx]; z0 = torch.randn_like(z1)
@@ -263,7 +276,14 @@ def run_hyperdiffusion_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
         opt.zero_grad(set_to_none=True)
         with torch.amp.autocast("cuda", dtype=amp_dtype):
             loss = F.mse_loss(dit(zt, t), z1 - z0)
-        loss.backward(); torch.nn.utils.clip_grad_norm_(dit.parameters(), 1.0); opt.step(); sched.step()
+        old_sc = scaler.get_scale() if scaler.is_enabled() else 1.0
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
+        torch.nn.utils.clip_grad_norm_(dit.parameters(), 1.0)
+        scaler.step(opt)
+        scaler.update()
+        if (not scaler.is_enabled()) or (scaler.get_scale() >= old_sc):
+            sched.step()
         with torch.no_grad():
             for pe, p in zip(ema.parameters(), dit.parameters()):
                 pe.lerp_(p, 0.002)

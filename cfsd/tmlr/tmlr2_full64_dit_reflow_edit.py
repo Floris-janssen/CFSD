@@ -27,7 +27,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import trimesh
 
-from cfsd.io_utils import cleanup_gpu, get_device_and_amp, load_yaml_config, safe_load, safe_torch_save
+from cfsd.io_utils import cleanup_gpu, get_device_and_amp, load_yaml_config, make_grad_scaler, safe_load, safe_torch_save
 from cfsd.metrics import surface_eikonal_mae
 from cfsd.models.phase1_localized_inr import FastLocalizedINR_V4
 from cfsd.models.phase3_spectral_vae import SVDSkipFisherKLVAE
@@ -90,6 +90,7 @@ def train_uncond_dit(Z_norm: torch.Tensor, w_energy: torch.Tensor, ckpt_path: st
     N = Z_dev.shape[0]
     opt = torch.optim.AdamW(dit.parameters(), lr=3e-4, weight_decay=1e-4)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=steps, eta_min=1e-5)
+    scaler = make_grad_scaler(enabled=(amp_dtype == torch.float16))
 
     reset_vram()
     t0 = time.time()
@@ -109,9 +110,14 @@ def train_uncond_dit(Z_norm: torch.Tensor, w_energy: torch.Tensor, ckpt_path: st
             early_stop_reason = f"non_finite_loss_at_step_{step}"
             print(f"  [{name}] EARLY STOP: {early_stop_reason}", flush=True)
             break
-        loss.backward()
+        old_sc = scaler.get_scale() if scaler.is_enabled() else 1.0
+        scaler.scale(loss).backward()
+        scaler.unscale_(opt)
         torch.nn.utils.clip_grad_norm_(dit.parameters(), 1.0)
-        opt.step(); sched.step()
+        scaler.step(opt)
+        scaler.update()
+        if (not scaler.is_enabled()) or (scaler.get_scale() >= old_sc):
+            sched.step()
         ema_decay = 0.005 if step < 2000 else 0.001
         with torch.no_grad():
             for pe, p in zip(ema.parameters(), dit.parameters()):
