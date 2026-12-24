@@ -626,6 +626,8 @@ def main():
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
     ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
     ap.add_argument("--vae_epochs", type=int, default=90)
+    ap.add_argument("--direct512_train_shards", type=int, default=None)
+    ap.add_argument("--gd_train_shards", type=int, default=16)
     args = ap.parse_args()
 
     set_seed(42)
@@ -671,8 +673,8 @@ def main():
     geom_1792 = representation_geometry_stats(p2_1792["train_codes"].float(), p2_1792["val_codes"].float(), gt_all)
 
     # 2. Full 5,422-chair Phase 2 for Direct-WA-512 (ZERO VAE; reuses cached shards!)
-    print("\n--- TMLR-1.2: Full 5,422-Chair Phase 2 (Direct-WA-512, Zero VAE) ---", flush=True)
-    p2_512 = fit_phase2_full(wa512_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_direct_wa512"), cfg["phase2"], compute_fisher_train=False, device=device)
+    print(f"\n--- TMLR-1.2: Phase 2 (Direct-WA-512, Zero VAE, train_shards={args.direct512_train_shards or 'ALL'}) ---", flush=True)
+    p2_512 = fit_phase2_full(wa512_ckpt, idx_d, os.path.join(args.kt3_dir, "p2_direct_wa512"), cfg["phase2"], compute_fisher_train=False, max_train_shards=args.direct512_train_shards, device=device)
     inr_512 = FastLocalizedINR_V4.from_checkpoint(wa512_ckpt, device=device)
     m_p2_512 = eval_all677_unitcube(inr_512, p2_512["val_codes"].float(), gt_all, sf_all, "Full-Direct-WA512-677", device, amp_dtype)
     # +15% noise stress test on Direct-WA-512 (all 677)
@@ -702,7 +704,7 @@ def main():
         )
 
     # 8. Global Dense 7,441-D -> 512-D Baseline on exact same N=677 split
-    gd_report = run_global_dense_7441_baseline(idx_d, cfg, gt_all, sf_all, os.path.join(args.work_dir, "global_dense_7441"), train_shards=16, device=device, amp_dtype=amp_dtype)
+    gd_report = run_global_dense_7441_baseline(idx_d, cfg, gt_all, sf_all, os.path.join(args.work_dir, "global_dense_7441"), train_shards=args.gd_train_shards, device=device, amp_dtype=amp_dtype)
 
     # Branch Rule 2 check (prune L_3D if gain < 0.5 pts on full 5,422 chairs)
     f1_with3d = vae_reports["vae_gn_p050_l3d"]["clean_677"]["all_677"]["f1_pct"]

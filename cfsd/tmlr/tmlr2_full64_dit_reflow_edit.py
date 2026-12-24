@@ -424,7 +424,15 @@ def main():
 
     n_tr_sh = len(idx_d["splits"]["train"]["shards"])
     p2_1792 = safe_load(os.path.join(args.kt3_dir, "p2_wa1792", f"p2_dataset_full_tr{n_tr_sh}sh_allval.pt"))
-    p2_512 = safe_load(os.path.join(args.kt3_dir, "p2_direct_wa512", f"p2_dataset_full_tr{n_tr_sh}sh_allval.pt"))
+    p2_512_dir = os.path.join(args.kt3_dir, "p2_direct_wa512")
+    p2_512_path = os.path.join(p2_512_dir, f"p2_dataset_full_tr{n_tr_sh}sh_allval.pt")
+    if not os.path.exists(p2_512_path):
+        import glob
+        cands = sorted(glob.glob(os.path.join(p2_512_dir, "p2_dataset_full_tr*sh_allval.pt")), key=os.path.getmtime, reverse=True)
+        assert cands, f"No Direct-WA-512 Phase 2 dataset found in {p2_512_dir}"
+        p2_512_path = cands[0]
+    print(f"  [TMLR-2] Loading p2_direct_wa512: {p2_512_path}", flush=True)
+    p2_512 = safe_load(p2_512_path)
     inr_1792 = FastLocalizedINR_V4.from_checkpoint(args.wa1792_p1_ckpt, device=device)
     inr_512 = FastLocalizedINR_V4.from_checkpoint(args.wa512_p1_ckpt, device=device)
     cm17, cs17 = p2_1792["code_mean"].float().to(device), p2_1792["code_std"].float().clamp_min(1e-5).to(device)
