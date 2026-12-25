@@ -4,69 +4,120 @@
 \section{Experiments and Design-Space Analysis}
 \label{sec:results}
 
-\subsection{Solving Compression Collapse}
+\subsection{Solving Compression Collapse on All 677 Unseen Chairs}
 \label{sec:compression_results}
 
-\Cref{tab:recon_main} and \cref{fig:svd_energy} compare our spatially-localized orthonormal weight-atom representation (1,792-D) against our global dense canonical baselines (7,441-D, trained under three prior configurations: high-frequency Kaiming initialization with $\omega \le 36$, a widened 768-D VAE bottleneck, and a smooth low-frequency global dense frame) on \texttt{ShapeNetSDF} Chairs.
+\Cref{tab:recon_main} reports complete reconstruction and 512-D compression results evaluated across \textbf{all $N{=}677$ unseen} \texttt{EPFL-IVRL/ShapeNetSDF} Chairs under the locked \texttt{unit\_cube\_[-0.5,0.5]} protocol ($128^3$ narrowband Marching Cubes, symmetric 16k F@1\%). We report training set size $N_{\mathrm{tr}}$ explicitly for every row to keep sample-size differences transparent.
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Representation and 512-D Compression on \texttt{EPFL-IVRL/ShapeNetSDF} Chairs ($128^3$ MC, symmetric 16k F@1\%).} Sample sizes $N$ are listed per column. External baselines (\texttt{[TODO-2]}), full $N{=}677$ VAE metrics (\texttt{[TODO-3]}), and Pillar~2 ablations (\texttt{[TODO-5]}) are explicitly marked for pre-submission runs.}
+\caption{\textbf{Full Unseen 677-Chair Reconstruction, 512-D Compression, and $+15\%$ Noise Robustness (\texttt{unit\_cube\_[-0.5,0.5]}, $128^3$ NB MC, sym.\ 16k F@1\%).} Every model is evaluated on all $N{=}677$ unseen validation chairs. Peak VRAM for all stages is $\le 1.76$\,GB on T4. Includes matched $N_{\mathrm{tr}}{=}1{,}024$ control rows for \textsc{WA-1792} vs.\ \texttt{GlobalDense-7441}.}
 \label{tab:recon_main}
 \scriptsize
-\setlength{\tabcolsep}{3.6pt}
+\setlength{\tabcolsep}{3.3pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lccccccccc@{}}
+\begin{tabular}{@{}lcccccccccc@{}}
 \toprule
-\textbf{Representation / Method} & \textbf{Code Dim} & \textbf{Phase 2 F@1\%} & \textbf{512-D SVD} & \textbf{Zero-VAE SVD} & \textbf{VAE F@1\%} & \textbf{VAE IoU} & \textbf{VAE 1-Comp} & \textbf{GPU-h} & \textbf{Peak} \\
- & (Ratio to 512) & ($N{=}170$, $\uparrow$) & \textbf{ValVar} ($\uparrow$) & \textbf{F@1\%} ($N{=}170$) & ($N{=}16$, $\uparrow$) & ($N{=}16$, $\uparrow$) & ($N{=}16$, $\uparrow$) & (L4) & \textbf{VRAM} \\
+\textbf{Method / Ablation} & \textbf{Dim} & $N_{\mathrm{tr}}$ & \textbf{Clean F@1\%} & \textbf{uCD$_2$} & \textbf{IoU} & \textbf{1-Comp} & \textbf{$\ge$99\%} & \textbf{EikMAE} & \textbf{Noise15 F@1\%} & \textbf{Noise15 1C} \\
+ & & & ($\uparrow$) & ($\times 10^4$, $\downarrow$) & ($\uparrow$) & ($\uparrow$) & ($\uparrow$) & ($\downarrow$) & ($\uparrow$) & ($\uparrow$) \\
 \midrule
-Global Dense, High-$\omega$ ($\omega{\le}36$, FP16 GN) & 7,441 ($14.5\times$) & 85.9\%$^\dagger$ & 58.6\% & --- & 54.1\% & 66.9\% & --- & --- & --- \\
-Global Dense + 768-D VAE Bottleneck & 7,441 ($9.7\times$) & 85.9\%$^\dagger$ & 58.6\% & --- & 54.6\% & 66.4\% & --- & --- & --- \\
-Global Dense Baseline ($D{=}256, r{=}48$) & 7,441 ($14.5\times$) & 89.9\%$^\dagger$ & 51.3\% & --- & 50.7\% & 63.6\% & --- & --- & --- \\
+\multicolumn{11}{@{}l@{}}{\textbf{(a) Phase 2 Uncompressed Representation Ceiling ($N{=}677$ unseen chairs)}} \\
+\midrule
+Global Dense ($D{=}256, r{=}48$, no anchors) & 7,441 & 1,024 & 92.72\% & 0.980 & 83.64\% & 85.82\% & 91.73\% & 0.1097 & --- & --- \\
+\textsc{WA-1792} (Localized Weight-Atoms, Ours) & 1,792 & 5,422 & 89.94\% & 1.238 & 80.34\% & 85.67\% & 90.10\% & 0.1199 & --- & --- \\
+\midrule
+\multicolumn{11}{@{}l@{}}{\textbf{(b) Zero-VAE Linear 512-D SVD Projection \& Gauss-Newton Tempering Sweep ($\gamma$); \texttt{whiten\_p} invariance $= 4.05{\times}10^{-6}$}} \\
+\midrule
+SVD-512, $\gamma{=}0.00$ (Unweighted $D_F{=}I$) & 512 & 5,422 & 72.47\% & 3.569 & 59.78\% & 67.21\% & 76.51\% & 0.1508 & --- & --- \\
+SVD-512, $\gamma{=}0.25$ (Mild GN) & 512 & 5,422 & 81.83\% & 2.285 & 67.84\% & 71.20\% & 80.80\% & 0.1382 & --- & --- \\
+\rowcolor{rowtint}
+\textbf{SVD-512, $\gamma{=}0.50$ (Balanced GN, Ours)} & \textbf{512} & \textbf{5,422} & \textbf{84.85\%} & \textbf{1.936} & \textbf{71.36\%} & \textbf{73.86\%} & \textbf{82.72\%} & \textbf{0.1360} & --- & --- \\
+SVD-512, $\gamma{=}1.00$ (Full GN) & 512 & 5,422 & 83.65\% & 2.106 & 69.74\% & 72.38\% & 80.80\% & 0.1377 & --- & --- \\
+\textsc{WA-1792} SVD-512 ($N_{\mathrm{tr}}{=}1{,}024$ ctrl) & 512 & 1,024 & \textbf{81.48\%} & \textbf{2.592} & \textbf{67.74\%} & \textbf{69.72\%} & \textbf{78.29\%} & \textbf{0.1422} & --- & --- \\
+\midrule
+\multicolumn{11}{@{}l@{}}{\textbf{(c) Trained 512-D Skip KL-VAE (60--75 epochs) vs.\ Direct Zero-VAE 512-D Weight Atoms ($N{=}677$ unseen chairs)}} \\
+\midrule
+Global Dense $\to$ 512-D VAE (ep 60 ES) & 512 & 1,024 & 63.70\% & 5.638 & 54.25\% & 66.32\% & 72.38\% & 0.1858 & 54.38\% & 62.78\% \\
+\textsc{WA-1792} $\to$ VAE (60 ep, $N_{\mathrm{tr}}{=}1{,}024$ ctrl) & 512 & 1,024 & \textbf{81.29\%} & \textbf{2.650} & \textbf{67.58\%} & \textbf{67.80\%} & \textbf{78.29\%} & \textbf{0.1428} & \textbf{66.36\%} & \textbf{67.80\%} \\
+\textsc{WA-1792} $\to$ VAE ($D_F{=}I$, $p{=}0.50$, $\Lcal_{\mathrm{3D}}$) & 512 & 5,422 & 80.69\% & 2.410 & 67.00\% & 70.46\% & 78.43\% & 0.1474 & 66.76\% & 66.77\% \\
+\textsc{WA-1792} $\to$ VAE ($D_F$, $p{=}0.50$, $\Lcal_{\mathrm{3D}}{=}0$, ep 45) & 512 & 5,422 & 84.52\% & 1.950 & 71.03\% & 72.97\% & 82.72\% & 0.1355 & 68.71\% & 68.24\% \\
+\textsc{WA-1792} $\to$ VAE ($D_F$, $p{=}0.00$, $\Lcal_{\mathrm{3D}}$) & 512 & 5,422 & 85.68\% & 1.806 & 72.59\% & 73.12\% & 82.42\% & 0.1334 & 69.51\% & 68.69\% \\
+\rowcolor{rowtint}
+\textbf{\textsc{WA-1792} $\to$ VAE ($D_F$, $p{=}0.50$, $\Lcal_{\mathrm{3D}}$)} & \textbf{512} & \textbf{5,422} & \textbf{85.71\%} & \textbf{1.793} & 72.51\% & 74.00\% & 83.60\% & 0.1347 & 69.94\% & 68.83\% \\
+\textsc{WA-1792} $\to$ VAE ($D_F$, $p{=}1.00$, $\Lcal_{\mathrm{3D}}$) & 512 & 5,422 & 85.43\% & 1.848 & 72.13\% & 74.15\% & 83.31\% & 0.1347 & 69.47\% & 67.65\% \\
 \midrule
 \rowcolor{rowtint}
-\textbf{Localized Weight-Atoms (Ours, $D{=}384$)} & \textbf{1,792 ($3.5\times$)} & \textbf{90.38\%} & \textbf{79.37\%} & \textbf{80.78\%} & \textbf{85.59\%} & \textbf{87.82\%} & \textbf{81.2\%} & \textbf{10.5} & \todo{TODO-1} \\
-\rowcolor{rowtint}
-\quad + Full Unseen Split ($N{=}677$) & 1,792 ($3.5\times$) & \todo{TODO-3} & 79.37\% & \todo{TODO-3} & \todo{TODO-3} & \todo{TODO-3} & \todo{TODO-3} & 10.5 & \todo{TODO-1} \\
-\midrule
-\quad Ablation: Unweighted SVD ($D_F{=}I$) & 1,792 ($3.5\times$) & 90.38\% & \todo{TODO-5} & \todo{TODO-5} & \todo{TODO-5} & \todo{TODO-5} & \todo{TODO-5} & --- & --- \\
-\quad Ablation: Direct 512-D Weight-Atoms (No VAE) & 512 ($1.0\times$) & \todo{TODO-5} & N/A & N/A & N/A & \todo{TODO-5} & \todo{TODO-5} & --- & --- \\
-\midrule
-HyperDiffusion~\cite{erkoc2023hyperdiffusion} (External) & --- & \todo{TODO-2} & --- & --- & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-Diffusion-SDF~\cite{chou2023diffusionsdf} (External) & --- & \todo{TODO-2} & --- & --- & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-3DShape2VecSet~\cite{zhang2023vecset} (External) & --- & \todo{TODO-2} & --- & --- & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-\texttt{mLoRA-Asym}~\cite{yang2026wsr} (External) & --- & \todo{TODO-2} & --- & --- & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
+\textbf{\textsc{Direct-WA-512} (Zero VAE, Ours)} & \textbf{512} & \textbf{2,048} & 85.29\% & 1.973 & \textbf{75.59\%} & \textbf{86.56\%} & \textbf{89.36\%} & 0.1466 & \textbf{81.74\%} & \textbf{83.31\%} \\
 \bottomrule
-\multicolumn{10}{@{}l@{}}{\scriptsize $^\dagger$Prior global-baseline Phase~2 F@1\% measured on its validation subset; localized weight-atoms achieve 90.38\% on $N{=}170$ unseen chairs ($\mathrm{uCD}_2{=}1.25{\times}10^{-4}$, 77.1\% 1-Comp, 0.157 EikMAE).}
 \end{tabular}%
 }
 \end{table*}
 
-Replacing the 7,441-D global dense cores with 1,792-D spatially-localized orthonormal weight atoms ($4.2{\times}$ fewer per-shape parameters) resolves compression collapse across all three representation stages:
+Four core empirical findings emerge directly from \cref{tab:recon_main}:
 \begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
-    \item \textbf{Base Frame Conditioning ($N{=}16$):} The frozen 3-layer $D{=}384$ base frame maintains tapering Frobenius norms $[11.87, 7.08, 4.26]$ (spectral norms $[6.10, 4.47, 1.15]$), QR orthonormality error $10^{-6}$, unmasked block-stacked isometry relative error $10^{-7}$, clean 1-Comp $87.5\%$ (EikMAE $0.140$), $+5\%/+15\%/+25\%$ isotropic code-noise 1-Comp rates of $75.0\%/75.0\%/81.2\%$, spatial anchor perturbation leakage $0.0785$, and 100\% watertight linear midpoints ($87.5\%$ 1-Comp, $0.1695$ EikMAE).
-    \item \textbf{Zero-VAE 512-D Projection Floor ($N{=}170$ unseen chairs):} Phase~2 fitting reaches 90.38\% F@1\% ($\mathrm{uCD}_2{=}1.25{\times}10^{-4}$, 77.1\% 1-Comp, 0.1571 EikMAE), matching the 7,441-D global baseline (89.9\%) with $4.2{\times}$ fewer parameters. Unseen 512-D sensitivity-weighted SVD variance rises from 51.3\% to 79.37\% (+28.1\,pts, \cref{fig:svd_energy}a), yielding \textbf{80.78\% unseen F@1\%} (0.1232 EikMAE) with \emph{zero} VAE training. Without semantic supervision, dining-vs-swivel cosine gap rises from $-0.01$ to $+0.1136$ (96.49\% leave-one-out cosine 1-NN accuracy). Exact FP32 sensitivity accumulation keeps clamping balanced (15.8\% low clamp, 0.79\% high clamp, zero underflow).
-    \item \textbf{Trained 512-D Sensitivity-Weighted Skip VAE ($5{,}422$ train / $677$ val):} On the full training set, 512-D weighted SVD explains 90.43\% of training variance. After 90 epochs of thin-slab 3D SDF distillation, unseen VAE reconstruction on the $N{=}16$ audit panel reaches \textbf{85.59\% F@1\%} (+34.9\,pts over the global baseline's 50.7\%), \textbf{87.82\% IoU}, \textbf{81.2\% 1-Comp}, and 0.1220 EikMAE (\cref{fig:compression_collapse}b). Under $+15\%$ Gaussian latent noise, decoded $N{=}16$ meshes retain 75.0\% 1-Comp (mean 1.75 components, 68.19\% F@1\%; \cref{fig:app_noisy}). The latent distribution is well-conditioned (mean $\lvert\text{skew}\rvert{=}0.173$, excess kurtosis $0.910$, effective rank $312.8/512$) with strictly monotonic 16-token functional energy decay ($1.000 \to 0.165$; \cref{fig:svd_energy}b). Full $N{=}677$ validation metrics (\todo{TODO-3}) and Pillar~2 ablations comparing $D_F{=}I$ and direct 512-D weight atoms (\todo{TODO-5}) are flagged for completion prior to submission.
+    \item \textbf{Spatial Localization Nearly/More Than Doubles Unseen 512-D SVD Variance (Verified at Matched $N_{\mathrm{tr}}{=}1{,}024$):} While the 7,441-D global dense INR achieves slightly higher uncompressed Phase~2 F@1\% (92.72\% vs.\ 89.94\%), its SVD spectrum collapses on unseen shapes: at rank $k{=}512$ ($N_{\mathrm{tr}}{=}1{,}024$), training variance explained is 82.92\% while unseen validation variance plunges to \textbf{38.62\%} (44.3\,pt gap). At the \emph{exact same} $N_{\mathrm{tr}}{=}1{,}024$, \textsc{WA-1792} preserves \textbf{70.11\% unweighted ($1.82\times$) / 80.43\% GN-weighted ($2.08\times$)} unseen validation variance, achieves \textbf{81.48\% F@1\%} with \emph{zero} VAE training, and reaches \textbf{81.29\% F@1\% (+17.59\,pts over 63.70\%)} / 67.58\% IoU (+13.33\,pts) / 66.36\% noise15 F@1\% (+11.98\,pts) with a matched 60-ep VAE. Scaling to $N_{\mathrm{tr}}{=}5{,}422$ further lifts \textsc{WA-1792} VAE reconstruction to \textbf{85.71\% F@1\%} ($\mathrm{uCD}_2{=}1.793{\times}10^{-4}$, 77.21\% ValVar).
+    \item \textbf{Gauss-Newton Sensitivity Weighting Exhibits a Clean Inverted-U Peak at $\gamma{=}0.50$:} In zero-VAE 512-D linear SVD, replacing unweighted $D_F{=}I$ ($\gamma{=}0.00$, 72.47\% F@1\%) with square-root tempered Gauss-Newton scaling ($\gamma{=}0.50$) boosts unseen F@1\% by \textbf{+12.38\,pts} to \textbf{84.85\%} (+11.58\,pts IoU, +6.65\,pts 1-Comp), while over-weighting ($\gamma{=}1.00$) retreats to 83.65\%. Inside the trained 512-D Skip KL-VAE, $D_F$ contributes \textbf{+5.01\,pts} F@1\% over $D_F{=}I$ (85.71\% vs.\ 80.69\%) and +5.51\,pts IoU.
+    \item \textbf{Thin-Slab 3D Distillation Activates Nonlinear Residuals:} Without $\Lcal_{\mathrm{3D}}$, the VAE early-stops at epoch~45, collapses onto its linear skip (MLP residual-to-skip norm ratio $0.027$), and slightly trails zero-VAE linear SVD (84.52\% vs.\ 84.85\% F@1\%). Enabling $\Lcal_{\mathrm{3D}}$ activates nonlinear refinement (residual/skip ratio $0.144$) and adds \textbf{+1.19\,pts} F@1\% (84.52\% $\to$ 85.71\%) and +1.48\,pts IoU.
+    \item \textbf{\textsc{Direct-WA-512} (Zero VAE) Dominates Topology and Robustness:} Eliminating the Stage~2 VAE entirely by training a direct 512-D weight-atom dictionary (\textsc{Direct-WA-512}, $N_{\mathrm{tr}}{=}2{,}048$) trails the 5,422-chair 2-stage VAE by only $-0.42$\,pts on clean F@1\% (85.29\% vs.\ 85.71\%) while decisively winning \textbf{IoU (75.59\% vs.\ 72.51\%, +3.08\,pts)}, \textbf{1-Comp (86.56\% vs.\ 74.00\%, +12.56\,pts)}, and \textbf{$+15\%$ latent noise robustness (81.74\% vs.\ 69.94\%, +11.80\,pts; 83.31\% vs.\ 68.83\% 1-Comp)}. Meanwhile, semi-whitening exponent $p \in \{0.00, 0.50, 1.00\}$ is verified mathematically invariant in zero-VAE SVD ($\max\lvert\hat{\alpha}(p)-\hat{\alpha}(0)\rvert = 4.05{\times}10^{-6}$) and is a near no-op in VAE reconstruction (85.68\% / 85.71\% / 85.43\%)—yet plays a major role in generation (\cref{sec:dit_results}).
 \end{itemize}
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_svd_and_energy_tmlr.pdf}
-    \caption{\textbf{Linear Compressibility and Spectral Token Energy Ordering.} \textbf{(a)} Unseen sensitivity-weighted SVD variance vs.\ rank $k$ across Global Dense (7,441-D), Localized Dense (5,929-D, 2,897-D), and Orthonormal Weight-Atoms (1,024-D, 1,280-D, 1,792-D). \textbf{(b)} Trained 512-D VAE functional energy $E_j/E_{\max}$ decays monotonically across all 16 tokens ($1.000 \to 0.165$).}
-    \label{fig:svd_energy}
+    \includegraphics[width=\textwidth]{figures/fig_whiten_p_and_gn_gamma.pdf}
+    \caption{\textbf{Sensitivity Weighting ($\gamma$) and Spectral Whitening ($p$) Across All 677 Unseen Chairs and 3-Seed $N{=}256$ Generation.} \textbf{(a)} In zero-VAE 512-D SVD, Gauss-Newton tempering peaks cleanly at $\gamma{=}0.50$ (+12.38\,pts F@1\% over unweighted $D_F{=}I$). \textbf{(b)} Spectral whitening exponent $p$ leaves VAE reconstruction invariant (85.68/85.71/85.43\%) yet governs flow-matching generation: step-matched $p{=}1.00$ collapses (63.4\% 1-NNA, 55.0\% 1-Comp), whereas $p{=}0.00$ achieves our best distributional fidelity (55.1\% 1-NNA, 50.4\% COV, 2.359 MMD).}
+    \label{fig:whiten_gamma}
 \end{figure*}
+
+% ------------------------------------------------------------------------------
+\subsection{Conceptual Baselines: 2D CIFAR-10 and Matched 3D Comparison}
+\label{sec:conceptual_baselines}
+
+To verify that linear orthonormal weight atoms outperform both (i) feature-concatenation conditional INRs and (ii) matched-rank \emph{pretrained} bilinear \texttt{mLoRA-Asym}~\cite{yang2026wsr} under identical capacity and data budgets, \cref{tab:conceptual_2d_3d} summarizes our controlled 2D CIFAR-10 (50k train / 10k test) and 3D \texttt{ShapeNetSDF} (\texttt{test[0:64]}, $128^3$ MC) benchmarks.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Matched-Budget Conceptual Baselines in 2D (CIFAR-10, 50k/10k) and 3D (\texttt{ShapeNetSDF} Chairs, \texttt{test[0:64]}, \texttt{unit\_cube\_[-0.5,0.5]}).} All 3D baselines share identical $D{=}384, L{=}3, M{=}8$ anchors, 1,792-D code dimension, and pretrained dictionaries on 1,024 chairs (eliminating the rank/pretraining asymmetry).}
+\label{tab:conceptual_2d_3d}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\multicolumn{7}{@{}l@{}}{\textbf{(a) 2D CIFAR-10 (50,000 train / 10,000 test, $32{\times}32$ RGB, NVIDIA L4)}} \\
+\midrule
+\textbf{Method (Dim)} & \textbf{Test PSNR (dB, $\uparrow$)} & \textbf{Midpoint L1 ($\downarrow$)} & \textbf{Midpoint PSNR ($\uparrow$)} & \textbf{Linear Probe ($\uparrow$)} & \textbf{MLP Probe ($\uparrow$)} & \textbf{P2 ms/img} \\
+\midrule
+Pretrained \texttt{mLoRA-Asym} (1,024-D)~\cite{yang2026wsr} & 28.38 $\pm$ 2.30 & 0.06344 & 21.99\,dB & 33.91\% & 39.88\% & 40.76 \\
+Feature Concatenation (1,024-D) & 29.80 $\pm$ 2.33 & 0.06165 & 22.07\,dB & \textbf{50.18\%} & \textbf{60.78\%} & \textbf{13.19} \\
+\rowcolor{rowtint}
+\textbf{Weight-Atoms \textsc{WA-1024} (Ours)} & \textbf{31.37 $\pm$ 2.43} & \textbf{0.04040} & \textbf{25.63\,dB} & 46.28\% & 59.92\% & 40.66 \\
+\textsc{WA-512} (Ours, Zero-VAE 512-D) & 29.07 $\pm$ 2.41 & 0.03867 & 26.00\,dB & 45.60\% & 61.05\% & 40.64 \\
+\midrule
+\multicolumn{7}{@{}l@{}}{\textbf{(b) 3D \texttt{ShapeNetSDF} Chairs (\texttt{test[0:64]}, $128^3$ MC, sym.\ 16k F@1\%, NVIDIA L4)}} \\
+\midrule
+\textbf{Method (1,792-D, Pretrained)} & \textbf{F@1\% ($\uparrow$)} & \textbf{uCD$_2\times 10^4$ ($\downarrow$)} & \textbf{IoU ($\uparrow$)} & \textbf{1-Comp ($\uparrow$)} & \textbf{Midpoint Eik ($\downarrow$)} & \textbf{Weight Mid.\ Defect} \\
+\midrule
+Feature Concatenation (1,792-D) & 87.29 $\pm$ 8.71\% & 1.73 & 77.71\% & 65.62\% & \textbf{0.1567} & \textbf{0.000} \\
+Pretrained \texttt{mLoRA-Asym} (1,792-D)~\cite{yang2026wsr} & 89.13 $\pm$ 7.75\% & 1.35 & 78.38\% & \textbf{71.88\%} & 0.2168 ($1.17{\times}$) & 0.643 \\
+\rowcolor{rowtint}
+\textbf{Weight-Atoms \textsc{WA-1792} (Ours)} & \textbf{90.16 $\pm$ 6.94\%} & \textbf{1.18} & \textbf{79.60\%} & 65.62\% & 0.1852 & \textbf{0.000} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+In \textbf{2D CIFAR-10}, \textsc{WA-1024} beats both feature concatenation (+1.56\,dB test PSNR) and pretrained bilinear \texttt{mLoRA-Asym} (+2.99\,dB PSNR, $1.57{\times}$ lower midpoint L1), though linear probes favor feature concatenation (50.18\% vs.\ 46.28\%), indicating that weight-atom coordinates are nonlinearly entangled for linear classification. A 2D Gauss-Newton SVD check mirrors the 3D finding at milder scale ($27.347$\,dB at $\gamma{=}0.5$ vs.\ $26.883$\,dB unweighted, $+0.464$\,dB). In \textbf{3D Chairs} (\texttt{test[0:64]}), \textsc{WA-1792} surpasses matched-capacity feature concatenation (+2.87\,pts F@1\%, $-32\%$ $\mathrm{uCD}_2$) and matched pretrained bilinear \texttt{mLoRA-Asym} (+1.03\,pts F@1\%, $-13\%$ $\mathrm{uCD}_2$, $0.000$ vs.\ $0.643$ weight-space midpoint defect, and $1.17{\times}$ lower midpoint Eikonal error).
 
 % ------------------------------------------------------------------------------
 \subsection{Systematic Design-Space Ablations and Negative Results}
 \label{sec:ablations}
 
-To isolate which architectural choices actually drive compressibility and noise stability, \cref{tab:ablation_core} and \cref{fig:ablation_lora}a group our controlled design-space ablations by axis (evaluated at uniform 8k-point F@1\% parity on $N{=}16$ unseen chairs for strict comparability across runs; full 28-run chronological log in Appendix~\ref{app:ledger}).
+To isolate which architectural choices drive compressibility and noise stability, \cref{tab:ablation_core} and \cref{fig:ablation_lora}a group our controlled design-space ablations by axis (evaluated at uniform 8k-point F@1\% parity on $N{=}16$ unseen chairs for strict comparability; full 28-run chronological log in Appendix~\ref{app:ledger}).
 
 \begin{figure*}[t]
     \centering
     \includegraphics[width=\textwidth]{figures/fig_ablation_and_lora_tmlr.pdf}
-    \caption{\textbf{Design-Space Ablation Trajectory and Exploratory Frozen-Base LoRA Comparison.} \textbf{(a)} Uniform 8k-point F@1\% vs.\ $+15\%$ code-noise 1-Comp\% ($N{=}16$): high-$\omega$, isotropic noise, diagonal-only modulation, softmax routing, residual sine-skips, and 4-layer Lipschitz growth all fall below 70\% noisy 1-Comp, while 3-layer orthonormal weight-atoms trace a clean capacity frontier (1,024-D $\to$ 1,280-D $\to$ 1,792-D). \textbf{(b)} Exploratory comparison on the frozen $D{=}384$ base ($N{=}16$); note that LoRA arms are unlocalized rank-1 adapters without a pretrained basis (see \cref{sec:lora_exp}).}
+    \caption{\textbf{Design-Space Ablation Trajectory.} Uniform 8k-point F@1\% vs.\ $+15\%$ code-noise 1-Comp\% ($N{=}16$): high-$\omega$, isotropic noise, diagonal-only modulation, softmax routing, residual sine-skips, and 4-layer Lipschitz growth all fall below 70\% noisy 1-Comp, while 3-layer orthonormal weight-atoms trace a clean capacity frontier (1,024-D $\to$ 1,280-D $\to$ 1,792-D).}
     \label{fig:ablation_lora}
 \end{figure*}
 
@@ -82,11 +133,11 @@ To isolate which architectural choices actually drive compressibility and noise 
 \textbf{Design Axis} & \textbf{Configuration} & \textbf{Dim} & $\max\fnorm{W}$ & \textbf{Clean F@1\%} & \textbf{Noise15 1C} & \textbf{Leak} & \textbf{MidEik} & \textbf{512-D ValVar} & \textbf{Observed Failure / Effect} \\
 \midrule
 \multirow{5}{*}{Core Mode}
- & Global Dense ($D{=}256, r{=}48$) & 7,441 & 11.40 & 82.9\% (89.9) & --- & N/A & --- & 51.3\% & Global phase interference \\
+ & Global Dense ($D{=}256, r{=}48$) & 7,441 & 11.40 & 82.9\% (92.7$^\dagger$) & --- & N/A & --- & 38.6\%$^\dagger$ & Global phase interference \\
  & Localized Dense + Off-Surf Eik & 5,929 & 10.41 & 78.6\% & 81.2\% & 0.092 & 0.225 & 62.7\% & $11.6{\times}$ ratio limits SVD Var \\
  & Compact Localized Dense ($r_l{=}8$) & 2,897 & 10.94 & 77.0\% & 56.2\% & 0.015 & 0.241 & 71.1\% & Starved local rank $r_l$ \\
  & Diagonal Modulation (\texttt{svd\_diag}) & 1,921 & 12.10 & 69.3\% & 37.5\% & 0.013 & 0.266 & --- & $-9.2$\,pt F@1\%, 7.31 mean comps \\
- & Weight-Atoms ($D{=}256, 3\text{L}$) & 1,024 & 11.12 & 78.9\% & 75.0\% & 0.021 & 0.192 & 89.4\% & +38.1\,pt ValVar vs.\ global \\
+ & Weight-Atoms ($D{=}256, 3\text{L}$) & 1,024 & 11.12 & 78.9\% & 75.0\% & 0.021 & 0.192 & 89.4\% & Strong linear compressibility \\
 \midrule
 \multirow{3}{*}{Spatial Routing}
  & High-$\omega$ ($\omega_{\mathrm{loc}}\!\le\!16$), weak Eik & 5,929 & 11.36 & 75.4\% & 56.2\% & 0.090 & 0.303 & --- & Off-surface gradient ripples \\
@@ -102,177 +153,105 @@ To isolate which architectural choices actually drive compressibility and noise 
  & Unbalanced $\Delta w_{\mathrm{out}}$ + IsoNoise & 5,929 & 13.26 & 75.8\% & 37.5\% & 0.013 & 0.277 & --- & Output head $10{\times}$ over-perturbed \\
  & Weight-Atoms ($D{=}320, 3\text{L}$) & 1,280 & 11.30 & 80.4\% & 75.0\% & 0.059 & 0.194 & 85.6\% & Smooth $\sigma\!\in\![0.22,0.46]$ \\
 \rowcolor{rowtint}
- & \textbf{Weight-Atoms ($D{=}384, 3\text{L}$, Final)} & \textbf{1,792} & \textbf{11.87} & \textbf{82.8\% (90.4)} & \textbf{75.0\%} & \textbf{0.079} & \textbf{0.170} & \textbf{79.4\%} & \textbf{Best accuracy--compressibility} \\
+ & \textbf{Weight-Atoms ($D{=}384, 3\text{L}$, Final)} & \textbf{1,792} & \textbf{11.87} & \textbf{82.8\% (89.9)} & \textbf{75.0\%} & \textbf{0.079} & \textbf{0.170} & \textbf{77.2\%$^\dagger$} & \textbf{Best accuracy--compressibility} \\
 \bottomrule
+\multicolumn{10}{@{}l@{}}{\scriptsize $^\dagger$Measured on all $N{=}677$ unseen chairs under \texttt{unit\_cube\_[-0.5,0.5]} (full sym.\ 16k F@1\%: 92.72\% global dense vs.\ 89.94\% \textsc{WA-1792}; SVD ValVar gap: 82.9\%$\to$38.6\% vs.\ 85.8\%$\to$77.2\%).}
 \end{tabular}%
 }
 \end{table*}
 
-\paragraph{(a) Core Parameterization.}
-Localized dense cores (5,929-D) achieve 81.2\% noisy 1-Comp but leave excessive nullspace under $11.6{\times}$ compression (62.7\% 512-D ValVar). Halving rank to compact dense (2,897-D) lifts ValVar to 71.1\%, yet per-block effective ranks remain high (180.9 global / 243.2 local) while starving local rank ($r_l{=}8$) drops noisy 1-Comp to 56.2\%. Removing off-diagonal channel mixing via pure diagonal modulation (\texttt{svd\_diag}, 1,921-D, analogous to FiLM/Spatial Functa~\cite{perez2018film,bauer2023spatialfuncta}) degrades clean F@1\% by $-9.2$\,pts to 69.34\%, increases mean components to 7.31, and drops noisy 1-Comp to 37.5\%. Projecting full cross-channel blocks onto orthonormal atom dictionaries preserves both expressivity and compressibility: 1,024-D reaches 89.4\% ValVar, 1,280-D reaches 85.6\% ValVar, and 1,792-D ($D{=}384$) achieves 90.38\% symmetric Phase~2 F@1\% ($N{=}170$) while maintaining 79.37\% ValVar.
-
-\paragraph{(b) Spatial Anchor Routing and Support Bounds.}
-Three negative results determine the Gaussian envelope design: (i)~unbounded $\sigma \in [0.14, 0.85]$ at full base LR allowed lower anchors to expand across the seat plane, raising locality leakage to 0.3054; (ii)~tightly clamping $\sigma \in [0.16, 0.36]$ reduced leakage (0.025--0.036) but left inter-octant dead-zones ($\max_m g_m$ fell to $p_{10}{=}0.31, \min{=}0.057$), preventing 7 consecutive runs from reaching 70\% noisy 1-Comp; and (iii)~partition-of-unity softmax routing ($\sum_m g_m(x){=}1$) forced distant anchors to remain active in free space, spiking leakage to 0.1851 and mean components to 3.81 ($-3.5$\,pts F@1\%). Unnormalized Gaussians with bounded overlap $\sigma \in [0.22, 0.46]$ and slow anchor LR ($2{\times}10^{-4}$) resolved both failure modes (leakage $0.0785$).
-
-\paragraph{(c) Depth vs.\ Width and Residual Sine-Skip Falsification.}
-Adding residual skips $h \leftarrow \gamma h + \mathrm{SiLU}(\cdot)$ ($\gamma \in \{0.25, 0.35, 0.707\}$) raised clean F@1\% (80.8--82.5\%) but propagated raw layer-0 sinusoids directly to the output head, introducing periodic surface ripples that reduced noisy 1-Comp to 56.2--62.5\%. Removing skips in a 4-layer network halved clean components ($3.56 \to 1.81$) but increased the spectral Lipschitz product $\prod_l \sigma_{\max}(W_{\mathrm{base}}^{(l)})$ to 71.0 (vs.\ 31.2 for 3 layers), amplifying $+15\%$ code noise and dropping noisy 1-Comp to 43.8\%. Scaling width ($D{=}256 \to 320 \to 384$) at $L{=}3$ non-residual layers retained $\prod_l \sigma_l = 31.2$ while gaining $+4.0$\,pts F@1\%.
-
-\paragraph{(d) Coordinate Gain Balancing, Unit-Column QR Init, and Margin Trade-Offs.}
-Scaling $\Delta w_{\mathrm{out}}/\Delta b_{\mathrm{out}}$ by $0.10{\times}$ and input modulation by $0.20{\times}$ raised noisy 1-Comp by $+31.3$\,pts ($37.5\% \to 68.8\%$). Initializing QR matrices with unit column norms ($1/\sqrt{\mathrm{rows}}$) instead of column norm 4.67 fixed a $4.7{\times}$ angular step-size attenuation, raising clean F@1\% by $+4.7$\,pts ($74.9\% \to 79.6\%$). Finally, excessive one-sided interior penalties ($w_a{=}4.0 \times w_f{=}2.5 = 10{\times}$) bloated surfaces outward ($\approx 4.5$\,pts F@1\% loss), overly weak penalties ($1.8 \times 1.3$) caused thin-wall pinholes under noise, and aggressive symmetric sign-margin hinges ($\pm 0.003$ at $\lvert s \rvert{=}0.001$) produced 8-triangle single-voxel octahedra; balancing $\lambda_z{=}5.2, w_a{=}3.6, w_f{=}2.1, \lambda_e{=}0.44, \lambda_r{=}2.1{\times}10^{-2}$ yielded our final Pareto point.
+Key negative findings: (a)~pure diagonal modulation (\texttt{svd\_diag}, analogous to FiLM/Spatial Functa) drops clean F@1\% by $-9.2$\,pts and noisy 1-Comp to 37.5\% (7.31 mean components); (b)~unbounded Gaussian $\sigma\!\le\!0.85$ leaks across parts (0.305), tight $\sigma\!\le\!0.36$ creates inter-octant dead-zones, and softmax routing keeps distant anchors active off-surface (leakage 0.185, 3.81 comps); (c)~raw-sine residual skips induce periodic ripples (noisy 1-Comp 56.2--62.5\%) and 4 non-residual layers inflate the spectral Lipschitz product to 71.0 (vs.\ 31.2 for 3 layers), cutting noisy 1-Comp to 43.8\%; and (d)~unbalanced output-head scaling drops noisy 1-Comp to 37.5\%, while $0.10{\times}$ output / $0.20{\times}$ input scaling restores stability.
 
 % ------------------------------------------------------------------------------
-\subsection{Linear Midpoint Behavior and Exploratory LoRA Comparison}
-\label{sec:lora_exp}
-
-To probe weight-space interpolation empirically through the three nonlinear hidden layers, \cref{tab:lora_exploratory} and \cref{fig:ablation_lora}b report an exploratory comparison on the same frozen $D{=}384$ base INR ($N{=}16$ unseen chairs) against three per-shape bilinear LoRA parameterizations: unconstrained additive LoRA ($W + A B^\top$~\cite{hu2022lora}), asymmetric-masked additive LoRA, and multiplicative asymmetric LoRA (\texttt{mLoRA-Asym}~\cite{yang2026wsr}).
-
-\begin{table}[t]
-\centering
-\caption{\textbf{Exploratory Frozen-Base LoRA Comparison ($N{=}16$ unseen chairs, identical frozen $D{=}384$ base INR).} \emph{Caveat:} The LoRA rows use unlocalized rank-1 per-shape adapters without a pretrained basis, whereas our method uses a 1,024-chair pretrained localized basis ($r_g{=}40, 8{\times}20$). A matched-rank pretrained comparison is flagged in \texttt{[TODO-6]}.}
-\label{tab:lora_exploratory}
-\scriptsize
-\setlength{\tabcolsep}{3.0pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccc@{}}
-\toprule
-\textbf{Adaptation (Frozen Base)} & \textbf{Dim} & \textbf{SDF L1} ($\downarrow$) & \textbf{EffRank$_{16}$} & \textbf{Midpoint Eik} ($\downarrow$) \\
-\midrule
-Unconstrained LoRA ($r{=}1$, unloc.)~\cite{hu2022lora} & 2,305 & 0.00918 & 13.60 & 0.5649 \\
-Asym-Masked LoRA ($r{=}1$, unloc.) & 2,305 & 0.00918 & 13.66 & 0.5719 \\
-\texttt{mLoRA-Asym} ($r{=}1$, unloc.)~\cite{yang2026wsr} & 2,305 & 0.00976 & 13.68 & 0.4845 \\
-\midrule
-\rowcolor{rowtint}
-\textbf{Weight-Atoms (Pretrained Loc.)} & \textbf{1,792} & \textbf{0.00468} & \textbf{13.45} & \textbf{0.1711} \\
-Matched-Rank Pretrained \texttt{mLoRA} & 1,792 & \todo{TODO-6} & \todo{TODO-6} & \todo{TODO-6} \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-On this frozen base, our pretrained localized weight atoms attain $0.00468$ surface SDF L1 and $0.1711$ linear midpoint Eikonal MAE (vs.\ $0.00918$--$0.00976$ L1 and $0.4845$--$0.5719$ midpoint EikMAE for the rank-1 LoRA arms). We emphasize an important experimental caveat: because the three LoRA arms are unlocalized rank-1 adapters fitted from scratch without a 1,024-chair pretrained dictionary (whereas our representation combines higher effective matrix rank, $M{=}8$ spatial anchors, and a pretrained basis), this table cannot attribute the full gap solely to bilinear vs.\ linear parameterization. Isolating linearity from rank and pretraining via a matched-rank, matched-anchor pretrained \texttt{mLoRA-Asym} benchmark is explicitly tracked in \todo{TODO-6}.
-
-% ------------------------------------------------------------------------------
-\subsection{Generative Quality and 2-Rectified Flow Speed--Quality Trade-Off}
+\subsection{Unconditional 1D Flow Matching, Whitening Sensitivity, and 2-Rectified Flow}
 \label{sec:dit_results}
 
-\Cref{tab:dit_gen} reports our generative benchmarks on \texttt{ShapeNetSDF} Chairs using exclusively standard distributional and topological metrics. Because sample count $N$ and Marching Cubes resolution materially shift 1-NNA and 1-Comp (as seen directly on the 60-step \texttt{pure\_vc} teacher, which moves from 48.44\% 1-NNA / 58.59\% 1-Comp at $N{=}128, 112^3$ to 56.70\% / 54.30\% at $N{=}256, 128^3$), we strictly separate the two evaluation protocols into Subtables~(a) and~(b).
+\Cref{tab:dit_gen} compares six unconditional 12-layer 1D Flow Matching DiTs evaluated identically via \textbf{3-seed $N{=}256$} generated shapes against 256 unseen validation chairs (\texttt{val[16:272]}) at $128^3$ narrowband Marching Cubes under \texttt{unit\_cube\_[-0.5,0.5]}.
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Generative Benchmarks on \texttt{ShapeNetSDF} Chairs (Standard Metrics Only).} Protocols are strictly separated: \textbf{(a)} 3-seed $N{=}256$ at $128^3$ MC; \textbf{(b)} single-seed $N{=}128$ sampler sweep and 2-Rectified Flow distillation at $112^3$ MC. For 1-NNA, 50.0\% is ideal ($\lvert\text{1-NNA}-50\rvert$ reported explicitly). Latent latency covers DiT + VAE decode only; end-to-end $128^3$ Marching Cubes latency is tracked separately.}
+\caption{\textbf{Unconditional Generative Benchmarks on \texttt{ShapeNetSDF} Chairs (3-Seed $N{=}256$, $128^3$ NB MC, \texttt{unit\_cube\_[-0.5,0.5]}).} For 1-NNA, \textbf{50.0\% is ideal}. All base DiTs use $H{=}384, L{=}12, 6$ heads with FP16 \texttt{GradScaler} (peak VRAM 1.08--1.60\,GB; $H{=}512$ rescue 2.31\,GB). Note step budgets differ across ablations (25k--60k); $p{=}0.00$ vs.\ $p{=}1.00$ are step-matched at 25k. Reflow-2 latent latency vs.\ end-to-end $128^3$ MC latency are listed separately.}
 \label{tab:dit_gen}
 \scriptsize
-\setlength{\tabcolsep}{3.8pt}
+\setlength{\tabcolsep}{2.9pt}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}lccccccccc@{}}
+\begin{tabular}{@{}lccccccccccc@{}}
 \toprule
-\textbf{Method / Sampler} & \textbf{Latent ms} & \textbf{E2E MC ms} & \textbf{1-NNA} & $\lvert\text{NNA}{-}50\rvert$ & \textbf{COV} & \textbf{MMD$\times 10^3$} & \textbf{JSD$_{28}$} & \textbf{1-Comp} & \textbf{EikMAE} \\
- & (DiT+VAE) & ($128^3$ / $112^3$) & ($\to 50\%$) & ($\downarrow$) & ($\uparrow$) & ($\downarrow$) & ($\downarrow$) & ($\uparrow$) & ($\downarrow$) \\
+\textbf{Representation / Sampler} & $N_{\mathrm{tr}}$ & \textbf{Steps} & \textbf{Loss} & \textbf{Lat.\ ms} & \textbf{E2E ms} & \textbf{1-NNA} ($\to 50\%$) & \textbf{COV} ($\uparrow$) & \textbf{MMD$\times 10^3$} ($\downarrow$) & \textbf{JSD$_{28}$} ($\downarrow$) & \textbf{1-Comp} ($\uparrow$) & \textbf{EikMAE} ($\downarrow$) \\
 \midrule
-\multicolumn{10}{@{}l@{}}{\textbf{(a) Primary Evaluation Protocol: 3-Seed $N{=}256$ Generated vs.\ Unseen Chairs, $128^3$ Marching Cubes}} \\
-\midrule
-Global Dense Baseline ($D{=}256, 7{,}441$-D) & --- & --- & 61.5\% & 11.50 & --- & --- & --- & 46.7\% & --- \\
+Global Dense (7,441-D $\to$ 512-D VAE) & 1,024 & 30k & 0.0415 & 21.08 & 115.98 & 59.31 $\pm$ 4.52\% & \textbf{50.91 $\pm$ 0.18\%} & 2.559 $\pm$ 0.024 & 0.01576 & 80.99 $\pm$ 0.37\% & 0.1109 \\
+2-Stage VAE ($D_F{=}I$, $p{=}0.50$) & 5,422 & 40k & 0.1900 & 21.29 & 184.69 & 60.94 $\pm$ 1.78\% & 44.01 $\pm$ 1.44\% & 2.384 $\pm$ 0.036 & 0.01736 & 82.55 $\pm$ 5.15\% & 0.1198 \\
+2-Stage VAE ($D_F$, $p{=}1.00$, full whiten) & 5,422 & 25k & 0.3717 & 21.25 & 191.87 & 63.41 $\pm$ 1.85\% & 45.57 $\pm$ 1.02\% & 2.961 $\pm$ 0.089 & 0.02239 & 54.95 $\pm$ 3.70\% & 0.2012 \\
+2-Stage VAE ($D_F$, $p{=}0.50$, semi-whiten) & 5,422 & 50k & 0.1160 & 21.48 & 189.49 & 59.24 $\pm$ 1.13\% & 47.01 $\pm$ 2.08\% & 2.397 $\pm$ 0.026 & 0.01676 & 80.47 $\pm$ 1.77\% & 0.1206 \\
 \rowcolor{rowtint}
-\textbf{Ours (60-step Heun, \texttt{pure\_vc}, 3-seed)} & 78.11 & \todo{TODO: MC ms} & 56.70 $\pm$ 1.06\% & 6.70 & 49.48 $\pm$ 0.37\% & 2.483 $\pm$ 0.009 & 0.0158 $\pm$ 0.0001 & 54.30 $\pm$ 1.91\% & 0.1714 \\
-Ours + Reflow-2 (NFE=2, 3-seed) & 2.22 & \todo{TODO: MC ms} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} \\
-Ours + Reflow-2 (NFE=4, 3-seed) & 4.90 & \todo{TODO: MC ms} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} & \todo{TODO-4} \\
-HyperDiffusion~\cite{erkoc2023hyperdiffusion} (External) & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-Diffusion-SDF~\cite{chou2023diffusionsdf} (External) & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-3DShape2VecSet~\cite{zhang2023vecset} (External) & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-\texttt{mLoRA-Asym}~\cite{yang2026wsr} (External) & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} & \todo{TODO-2} \\
-\midrule
-\multicolumn{10}{@{}l@{}}{\textbf{(b) Sampler Sweep \& 2-Rectified Flow Distillation Protocol: Single-Seed $N{=}128$, $112^3$ Marching Cubes (100\% valid meshes)}} \\
-\midrule
-60-step Heun (\texttt{pure\_vc}, $\tau{=}0.10$) & 78.11 & \todo{TODO: MC ms} & 48.44\% & \textbf{1.56} & 49.22\% & 2.609 & 0.0249 & 58.59\% & 0.1810 \\
-60-step Autoguidance ($w{=}0.25$)~\cite{karras2024autoguidance} & 157.32 & \todo{TODO: MC ms} & 48.44\% & \textbf{1.56} & 48.44\% & 2.595 & 0.0250 & 57.03\% & 0.1804 \\
-60-step Limited-Interval APG ($w{=}1.8$)~\cite{sadat2025apg} & 126.18 & \todo{TODO: MC ms} & 47.66\% & 2.34 & 49.22\% & 2.666 & 0.0250 & 51.56\% & 0.1875 \\
-60-step Hybrid APG + Autoguidance & 152.53 & \todo{TODO: MC ms} & 48.05\% & 1.95 & \textbf{50.78\%} & 2.682 & \textbf{0.0247} & 47.66\% & 0.1898 \\
-\midrule
+\textbf{2-Stage VAE ($D_F$, $p{=}0.00$, unwhitened)} & \textbf{5,422} & \textbf{25k} & 0.0990 & 21.19 & 185.71 & \textbf{55.14 $\pm$ 1.12\%} & \textbf{50.39 $\pm$ 1.27\%} & \textbf{2.359 $\pm$ 0.020} & 0.01656 & 76.95 $\pm$ 3.31\% & 0.1250 \\
 \rowcolor{rowtint}
-Reflow-2 Student, NFE=2 & \textbf{2.22} & \todo{TODO: MC ms} & 51.17\% & \textbf{1.17} & 48.44\% & 2.555 & 0.0277 & 61.72\% & 0.1704 \\
-\rowcolor{rowtint}
-Reflow-2 Student, NFE=4 & \textbf{4.90} & \todo{TODO: MC ms} & 51.95\% & 1.95 & 50.00\% & \textbf{2.537} & 0.0278 & \textbf{63.28\%} & 0.1711 \\
-Reflow-2 Student, NFE=8 & 10.39 & \todo{TODO: MC ms} & 53.12\% & 3.12 & 50.00\% & 2.540 & 0.0274 & 60.16\% & \textbf{0.1688} \\
-Reflow-2 Student, NFE=16 & 21.42 & \todo{TODO: MC ms} & 53.91\% & 3.91 & 49.22\% & 2.543 & 0.0273 & \textbf{63.28\%} & 0.1696 \\
+\textbf{\textsc{Direct-WA-512} (Zero VAE, Ours)} & \textbf{2,048} & \textbf{50k} & \textbf{0.0353} & 21.26 & 183.47 & 57.94 $\pm$ 0.72\% & 48.18 $\pm$ 1.29\% & 2.473 $\pm$ 0.010 & \textbf{0.01501} & \textbf{91.02 $\pm$ 1.69\%} & 0.1170 \\
+\midrule
+2-Stage VAE ($D_F, p{=}0.50$, $H{=}512$ teacher) & 5,422 & 60k & 0.0794 & 34.11 & 200.01 & 58.27 $\pm$ 0.49\% & 45.44 $\pm$ 1.21\% & 2.439 $\pm$ 0.046 & 0.01652 & 85.42 $\pm$ 0.80\% & 0.1129 \\
+Reflow-2 Student (NFE=2, 16k pairs) & 5,422 & 15k & 0.0663 & \textbf{1.14} & \textbf{163.17} & 64.91 $\pm$ 1.34\% & 35.94 $\pm$ 1.78\% & 2.519 $\pm$ 0.030 & 0.03202 & 83.85 $\pm$ 2.12\% & 0.1150 \\
+Reflow-2 Student (NFE=4, 16k pairs) & 5,422 & 15k & 0.0663 & \textbf{2.28} & \textbf{163.64} & 65.04 $\pm$ 0.42\% & 36.46 $\pm$ 1.12\% & 2.499 $\pm$ 0.030 & 0.03093 & 86.33 $\pm$ 2.92\% & 0.0989 \\
+Reflow-2 Student (NFE=8, 16k pairs) & 5,422 & 15k & 0.0663 & 4.60 & 164.07 & 64.91 $\pm$ 0.65\% & 38.54 $\pm$ 1.33\% & 2.501 $\pm$ 0.013 & 0.02840 & 87.50 $\pm$ 1.59\% & 0.0950 \\
+Reflow-2 Student (NFE=16, 16k pairs) & 5,422 & 15k & 0.0663 & 9.16 & 169.18 & 64.45 $\pm$ 1.04\% & 39.45 $\pm$ 1.99\% & 2.497 $\pm$ 0.008 & 0.02684 & \textbf{88.41 $\pm$ 1.60\%} & \textbf{0.0924} \\
 \bottomrule
 \end{tabular}%
 }
 \end{table*}
 
-Key observations from \cref{tab:dit_gen} and \cref{fig:reflow2}:
+Three central generative findings emerge from \cref{tab:dit_gen}, \cref{fig:whiten_gamma}b, and \cref{fig:reflow2}:
 \begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
-    \item \textbf{3-Seed $N{=}256$ ($128^3$ MC):} Relative to the 7,441-D global dense baseline (61.5\% 1-NNA, 46.7\% 1-Comp), our localized weight-atom pipeline improves 1-NNA by $-4.8$\,pts toward ideal 50\% ($56.70\% \pm 1.06\%$) and increases 1-Comp by $+7.6$\,pts ($54.30\% \pm 1.91\%$), with $\mathrm{COV}{=}49.48\%$, $\mathrm{MMD}{\times}10^3{=}2.483$, $\mathrm{JSD}_{28}{=}0.0158$, and EikMAE $0.1714$.
-    \item \textbf{Sampler Sweep ($N{=}128, 112^3$ MC):} Both \texttt{pure\_vc} and Autoguidance sit closest to ideal 50\% 1-NNA ($48.44\%$, $\lvert\text{NNA}{-}50\rvert{=}1.56\%$), while stronger guidance (Limited-Interval APG at $47.66\%$, distance $2.34\%$; Hybrid APG+AG at $48.05\%$) lowers single-component rate ($58.59\% \to 51.56\%$ and $47.66\%$) without improving 1-NNA.
-    \item \textbf{2-Rectified Flow Speed--Quality Trade-Off ($N{=}128, 112^3$ MC):} Straightening exact-matched $(z_0, z_1)$ teacher trajectories (final distillation loss $0.0043$) reduces latent generation latency by $16$--$35{\times}$ (2.22\,ms at NFE=2, 4.90\,ms at NFE=4 vs.\ 78.11\,ms for 60-step Heun) while improving single-component rate ($58.59\% \to 61.72\%$--$63.28\%$) and Eikonal MAE ($0.1810 \to 0.1704$--$0.1711$). However, this introduces a clear distributional trade-off: Voxel $\mathrm{JSD}_{28}$ worsens from $0.0249$ to $0.0277$--$0.0278$, and 1-NNA drifts further from 50\% at higher NFE ($51.17\%$ at NFE=2 $\to 53.91\%$ at NFE=16). Crucially, the 2.22--4.90\,ms figure measures only DiT + VAE latent-to-weight decoding; dense $128^3$ INR grid evaluation ($\approx 2.1\text{M}$ point queries) and Marching Cubes dominate total mesh extraction wall-clock time (tracked in \todo{TODO: MC ms} and \todo{TODO-4} for matched $N{=}256$ Reflow-2 evaluation).
+    \item \textbf{Whitening Exponent $p$ Strongly Governs Flow Matching (Despite Being a Recon No-Op):} While $p \in \{0.00, 0.50, 1.00\}$ yields virtually identical VAE reconstruction (85.68\% / 85.71\% / 85.43\% F@1\%), step-matched $p{=}0.00$ vs.\ $p{=}1.00$ (both 25k steps) decisively falsifies full whitening: $p{=}1.00$ amplifies noisy high-frequency tail coordinates by $s_k^{-1}$ (flattening the energy weights $w_E$), stalling loss at $0.3717$ and collapsing generation to \textbf{63.41\% 1-NNA, 2.961 MMD, and 54.95\% 1-Comp}. Preserving natural Gauss-Newton spectral decay (\textbf{$p{=}0.00$}) achieves the best distributional fidelity across all models---\textbf{55.14\% 1-NNA, 50.39\% COV, and 2.359 MMD}. (Caveat: comparing $p{=}0.00$ at 25k vs.\ $p{=}0.50$ at 50k steps carries an unmatched step budget; fewer updates may trade slight mode-sharpening/1-Comp [76.95\% vs.\ 80.47\%] for higher coverage.)
+    \item \textbf{\textsc{Direct-WA-512} (Zero VAE) Leads Both 2-Stage VAEs Across Most Generative Metrics:} Without any Stage~2 VAE (and with only $N_{\mathrm{tr}}{=}2{,}048$ vs.\ $5{,}422$), \textsc{Direct-WA-512} reaches \textbf{91.02\% single-component rate} ($\ge 99\%$ area: \textbf{93.23\%}), \textbf{0.01501 Voxel JSD}, \textbf{57.94 $\pm$ 0.72\% 1-NNA}, and \textbf{0.1170 EikMAE}---beating the 5,422-chair $H{=}384$ 2-stage $p{=}0.50$ VAE (80.47\% 1-Comp, 0.01676 JSD, 59.24\% 1-NNA) on 5 of 6 metrics (trailing only MMD, 2.473 vs.\ 2.397) and the wider $H{=}512$/60k rescue (85.42\% 1-Comp, 0.01652 JSD, 58.27\% 1-NNA) on 4 of 6 metrics (trailing MMD, 2.473 vs.\ 2.439, and EikMAE, 0.1170 vs.\ 0.1129). This establishes that a 2-stage VAE is \emph{not} strictly required for compact weight-space generation; rather, it trades robustness and topology for higher-capacity \textsc{WA-1792} compression. Meanwhile, \texttt{GlobalDense-7441} exhibits $6{\times}$ higher 1-NNA standard deviation across seeds ($\pm 4.52\%$ vs.\ $\pm 0.72\%$) alongside collapsed reconstruction (63.70\% F@1\%).
+    \item \textbf{2-Rectified Flow Acts as Mode-Seeking Distillation (Honest Trade-Off):} Pseudo-Huber distillation of 16,384 exact-paired trajectories from the $H{=}512$ teacher cuts latent decode latency \textbf{14.9$\times$} ($34.11 \to 2.28$\,ms at NFE=4; $1.14$\,ms at NFE=2) and improves mesh cleanliness (1-Comp $85.42\% \to 86.33\%$ at NFE=4 / $88.41\%$ at NFE=16; EikMAE $0.1129 \to 0.0989 / 0.0924$). However, it noticeably narrows distributional coverage: COV drops from 45.44\% to 36.46\% ($-8.98$\,pts at NFE=4), 1-NNA shifts from 58.27\% to 65.04\%, and Voxel $\mathrm{JSD}_{28}$ doubles ($0.01652 \to 0.03093$). End-to-end mesh generation latency improves by only \textbf{1.22$\times$} ($200.0 \to 163.6$\,ms) because $128^3$ narrowband Marching Cubes ($\approx 161$\,ms on T4) dominates wall-clock inference.
 \end{itemize}
 
 \begin{figure*}[t]
     \centering
     \includegraphics[width=\textwidth]{figures/fig_reflow2_standard_tmlr.pdf}
-    \caption{\textbf{Speed vs.\ Standard Metrics for 2-Rectified Flow Distillation ($N{=}128, 112^3$ MC).} \textbf{(a)} Single-component rate improves under 2--4 step Reflow-2 (61.7--63.3\% vs.\ 58.6\% teacher) while NFE=2 stays closest to ideal 50\% 1-NNA (51.17\%). \textbf{(b)} Spatial occupancy $\mathrm{JSD}_{28}$ degrades slightly under distillation (0.0249 $\to$ 0.0278), highlighting an explicit smoothness-vs-coverage trade-off. Horizontal axis reflects DiT + VAE latent decode time only.}
+    \caption{\textbf{Speed vs.\ Standard Metrics for 2-Rectified Flow Distillation (3-Seed $N{=}256$, $128^3$ NB MC, \texttt{unit\_cube\_[-0.5,0.5]}).} \textbf{(a)} Reflow-2 improves single-component rate (83.9--88.4\%) while reducing coverage (35.9--39.5\% vs.\ 45.4\% teacher); \textsc{Direct-WA-512} reaches 91.0\% 1-Comp with zero VAE. \textbf{(b)} Distillation shifts 1-NNA from 58.3\% to 64.5--65.0\% and raises $\mathrm{JSD}_{28}$, exposing a clear mode-seeking trade-off.}
     \label{fig:reflow2}
 \end{figure*}
 
-% ------------------------------------------------------------------------------
-\subsection{Zero-Tuning Multi-Category Representation Transfer and Zero-Shot Editing}
-\label{sec:multicat_edit}
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_gen_gallery_comparison.png}
+    \caption{\textbf{Uncurated Generated Chairs (First 8 Fixed Seeds, $128^3$ NB MC, 100\% Solid Faces, No Smoothing or Filtering).} \textsc{Direct-WA-512} (top, zero VAE) produces 7/8 clean $c{=}1$ chairs with a detached swivel base on \texttt{s00} ($c{=}2$). The 2-stage $H{=}512$ teacher (middle) exhibits a backrest hole on \texttt{s00} ($c{=}2$) and detached casters on swivel \texttt{s06} ($c{=}7$). Reflow-2 4-NFE (bottom) closes \texttt{s00} ($c{=}1$) and reduces \texttt{s06} fragmentation ($c{=}5$).}
+    \label{fig:gen_gallery}
+\end{figure*}
 
-\paragraph{Multi-Category Representation Transfer (Airplanes and Tables).}
-To verify that the localized weight-atom architecture does not rely on chair-specific priors, we transfer the exact Chair configuration (\cref{app:hyperparams}) without hyperparameter modification to \textbf{Airplanes} and \textbf{Tables} on \texttt{EPFL-IVRL/ShapeNetSDF} (320 training and $N{=}16$ unseen validation shapes, 6,000 Phase~1 steps; half-rank $k{=}256$ zero-VAE SVD; \cref{tab:multicat}, \cref{fig:multicat}). Airplanes achieve 91.78\% unseen Phase~2 F@1\% (87.5\% 1-Comp, 0.1413 midpoint EikMAE, 81.87\% zero-VAE SVD-256D F@1\%). Tables achieve 81.00\% unseen Phase~2 F@1\% (81.2\% 1-Comp, 0.2004 midpoint EikMAE, 66.91\% ValVar at $k{=}256$, and 63.91\% zero-VAE SVD-256D F@1\%). Note that these pilots evaluate Phase~1/2 representation and linear SVD compression only; training full Stage~2 VAEs and Stage~3 DiTs on Airplanes and Tables remains future work.
+% ------------------------------------------------------------------------------
+\subsection{Zero-Shot Editing: Soft-Release Spectral Editing and Spatial Anchor Swap}
+\label{sec:editing_results}
+
+\Cref{tab:editing} and \cref{fig:editing_audit} evaluate both training-free editing primitives on unseen validation chairs. Under \textbf{Soft-Release Spectral Editing} ($N{=}16{\times}4{=}64$ edits per $t_{\mathrm{rel}}$), diversity scales monotonically with earlier release ($1.803 \to 0.981 \to 0.359$) while maintaining 81.25--93.75\% single-component rate and low EikMAE (0.109--0.119). However, coarse source silhouette IoU remains flat at 38.45--39.58\% because the $p{=}0.50$ VAE latent distributes variance broadly (effective rank $506.3/512$, only 27.97\% variance in tokens $[0:4]$) and initialization bridges from fresh noise rather than ODE inversion. Under \textbf{Spatial Anchor Swap} ($N{=}32$ unseen pairs), raw hemisphere swaps preserve upper geometry cleanly ($\mathrm{UpperL1}{=}0.00415$) but poorly match donor legs ($\mathrm{LowerL1}{=}0.09524$, 46.88\% 1-Comp). A 30-step seam polish (337.2\,ms) reduces donor mismatch \textbf{3.36$\times$} ($\mathrm{LowerL1}{=}0.02835$) with minimal upper drift ($\mathrm{UpperL1}{=}0.00537$), though raw single-component rate decreases modestly ($46.88\% \to 40.62\%$).
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Zero-Tuning Multi-Category Representation Transfer ($N{=}16$ unseen shapes, $128^3$ MC, symmetric 16k F@1\%).} Identical hyperparameters from Chairs transferred to 320-shape pilots on Airplanes and Tables (representation \& half-rank $k{=}256$ SVD only; no DiT trained).}
-\label{tab:multicat}
+\caption{\textbf{Quantitative Training-Free Editing Evaluation ($128^3$ NB MC).} Top: Soft-Release ($N{=}64$ edits/$t_{\mathrm{rel}}$). Bottom: Spatial Anchor Swap ($N{=}32$ unseen pairs).}
+\label{tab:editing}
 \scriptsize
-\setlength{\tabcolsep}{2.8pt}
+\setlength{\tabcolsep}{3.0pt}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Category (Train / Eval $N$)} & $\max\fnorm{W}$ & \textbf{P2 F@1\%} & \textbf{1-Comp} & \textbf{MidEik} & \textbf{SVD$_{256}$ Var} & \textbf{SVD$_{256}$ F@1\%} \\
+\textbf{Soft-Release ($N{=}64$)} & \textbf{1-Comp} & \textbf{EikMAE} & \textbf{Src IoU} & \textbf{Div ($\times 10^3$)} \\
 \midrule
-Chairs (850 / 170, ref.) & 11.87 & 90.38\% & 77.1\% & 0.1695 & 68.08\%$^\dagger$ & --- \\
-Airplanes (320 / 16) & 11.47 & 91.78\% & 87.5\% & 0.1413 & 61.59\% & 81.87\% \\
-Tables (320 / 16) & 12.13 & 81.00\% & 81.2\% & 0.2004 & 66.91\% & 63.91\% \\
+$t_{\mathrm{rel}}{=}0.30$ & \textbf{93.75\%} & \textbf{0.1092} & 38.45\% & \textbf{1.8026} \\
+$t_{\mathrm{rel}}{=}0.45$ & 92.19\% & 0.1128 & \textbf{39.58\%} & 0.9811 \\
+$t_{\mathrm{rel}}{=}0.60$ & 81.25\% & 0.1192 & 39.26\% & 0.3588 \\
+\midrule
+\textbf{Anchor Swap ($N{=}32$)} & \textbf{1-Comp} & \textbf{EikMAE} & \textbf{Upper L1 ($\downarrow$)} & \textbf{Lower L1 ($\downarrow$)} \\
+\midrule
+Raw Swap & \textbf{46.88\%} & 0.1758 & \textbf{0.00415} & 0.09524 \\
+Polish-30 (337.2\,ms) & 40.62\% & 0.1758 & 0.00537 & \textbf{0.02835} \\
 \bottomrule
-\multicolumn{7}{@{}l@{}}{\scriptsize $^\dagger$Chairs ValVar at rank $k{=}256$ (at $k{=}512$: 79.37\% ValVar, 80.78\% SVD-512D F@1\%).}
 \end{tabular}%
 }
 \end{table}
 
 \begin{figure*}[t]
     \centering
-    \begin{subfigure}[b]{0.49\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/gate5_airplane.png}
-        \caption{\textbf{Airplanes ($N{=}16$):} P2 $= 91.8\% \to$ SVD-256D $= 81.9\%$.}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[b]{0.49\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/gate5_table.png}
-        \caption{\textbf{Tables ($N{=}16$):} P2 $= 81.0\% \to$ SVD-256D $= 63.9\%$ (note SVD degradation on pedestal tables at 35.0--52.6\%).}
-    \end{subfigure}
-    \caption{\textbf{Zero-Tuning Multi-Category Representation Transfer on \texttt{EPFL-IVRL/ShapeNetSDF}.} Phase~2 (left of each pair) and zero-VAE rank-256 SVD (right of each pair) trained on 320 shapes per category.}
-    \label{fig:multicat}
-\end{figure*}
-
-\paragraph{Zero-Shot Spatial and Spectral Editing.}
-\Cref{fig:editing} illustrates both training-free editing operations on unseen validation chairs. Under \textbf{Spatial Anchor Swap} (\cref{fig:editing}a), copying lower-hemisphere anchor codes $\alpha^{(m)}$ transfers donor leg structures while leaving upper backrests unaltered (e.g., Row~2 swaps cross-stretcher legs for tapered legs). However, evaluated strictly without post-processing, raw swapped meshes record \textbf{0\% single-component rate} ($c \in \{2, 3, 4, 5\}$) due to visible boundary blending artifacts (Row~1) and detached micro-specks near the seat transition plane (Row~4). Under \textbf{Soft-Release Spectral Editing} (\cref{fig:editing}b, locking coarse tokens $[0:4]$ until $t_{\mathrm{rel}}{=}0.45$), global silhouette orientation is preserved while fine parts adapt, achieving \textbf{50\% single-component rate} across the 4 tested pairs.
-
-\begin{figure*}[t]
-    \centering
-    \begin{subfigure}[c]{0.38\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/gate4_spatial_edit.png}
-        \caption{\textbf{Zero-Shot Spatial Anchor Swap (0\% raw 1-Comp):} Transfers lower leg structures while keeping upper backrests unchanged, but abrupt code transitions produce seam blending artifacts (Row~1) and disconnected components ($c{=}2$--$5$).}
-    \end{subfigure}
-    \hfill
-    \begin{subfigure}[c]{0.59\textwidth}
-        \centering
-        \includegraphics[width=\textwidth]{figures/gate4_spectral_edit.png}
-        \caption{\textbf{Zero-Shot Soft-Release Spectral Editing (50\% 1-Comp, $t_{\mathrm{rel}}{=}0.45$):} Locking coarse tokens $[0:4]$ preserves pose while releasing mid/fine tokens $[4:16]$ modifies fine geometry.}
-    \end{subfigure}
-    \caption{\textbf{Training-Free Editing Primitives and Failure Modes.} Both operations run without optimization or retraining, exposing a clear trade-off between strict locality (anchor swap) and topological continuity (soft-release).}
-    \label{fig:editing}
+    \includegraphics[width=\textwidth]{figures/fig_editing_audit.png}
+    \caption{\textbf{Uncurated Training-Free Editing Audit ($128^3$ NB MC, 100\% Solid Faces).} Top two rows: Soft-Release ($t_{\mathrm{rel}}{=}0.45$) preserves coarse silhouette and heals \texttt{src01} ($c{=}2{\to}1$) across all 4 seeds. Bottom two rows: Spatial Anchor Swap transfers lower leg structure (\texttt{Pair 00}: $c{=}1$; \texttt{Pair 01}: raw swap shears at $c{=}2$, Polish-30 restores $c{=}1$ with rear view shown).}
+    \label{fig:editing_audit}
 \end{figure*}

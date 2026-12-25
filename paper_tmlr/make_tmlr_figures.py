@@ -105,20 +105,20 @@ def make_pipeline_tmlr():
     box(35.2, 2.0, 29.2, 22.0,
         "Stage 2: Sensitivity-Weighted Skip VAE",
         "Dataset-averaged diagonal scaling $D_F = \\mathrm{diag}(\\bar{f}^{1/2})$\n"
-        "Semi-whitened ($p{=}0.50$) SVD linear skip:\n"
+        "Whitening sweep $p \\in \\{0.00, 0.50, 1.00\\}$ SVD skip:\n"
         "$W_{\\mathrm{enc}} = S^{-p}V_d^\\top D_F,\\;\\; W_{\\mathrm{dec}} = D_F^{-1}V_d S^p$\n"
-        "Lightweight MLP residuals + KL regularization\n"
+        "Optional (compare vs. Direct-WA-512, zero VAE)\n"
         "Thin-slab 3D SDF distillation (EMA grad balancing)\n"
         "Ordered latent $z \\in \\mathbb{R}^{16\\times 32}$ ($E_0 \\geq \\cdots \\geq E_{15}$)",
         "#edf8f4", C_TEAL, C_TEAL)
 
     box(69.8, 2.0, 29.2, 22.0,
         "Stage 3: Spectral Flow DiT & Reflow-2",
-        "10-layer 1D DiT ($16{\\times}32$ ordered tokens, ~20M params)\n"
+        "12-layer 1D DiT ($16{\\times}32$ ordered tokens, $H{=}384/512$)\n"
         "Energy-weighted Rectified Flow ($w_E \\propto E^{0.35}$)\n"
-        "Heun ODE solver (60 steps, 78.1 ms latent decode)\n"
-        "Exact-paired 2-Rectified Flow distillation:\n"
-        "2\u20134 steps (2.22\u20134.90 ms latent decode; MC separate)\n"
+        "Heun ODE solver (30 steps, 59 NFE, 21\u201334 ms lat.)\n"
+        "Exact-paired 2-Rectified Flow distillation (16k pairs):\n"
+        "2\u20134 steps (1.14\u20132.28 ms lat.; 163 ms E2E MC)\n"
         "Zero-shot Anchor Swap & Soft-Release Editing",
         "#fdf3eb", C_ORANGE, C_ORANGE)
 

@@ -1,0 +1,103 @@
+================ TMLR-2: FULL 5,422-CHAIR UNCONDITIONAL DiTs, REFLOW-2, & EDITING ================
+  [TMLR-2] Loading p2_direct_wa512: /content/work/tmlr_phase1/p2_cache/p2_direct_wa512/p2_dataset_full_tr16sh_allval.pt
+
+--- [1/6] DiT on Direct-WA-512 (GN-Weighted Spectral Ordering, 50k steps, N=5422) ---
+  [DiT-Direct-WA512] step 10000/50000 | loss=0.1500 | 609.1s
+  [DiT-Direct-WA512] step 20000/50000 | loss=0.0647 | 1216.4s
+  [DiT-Direct-WA512] step 30000/50000 | loss=0.0571 | 1823.9s
+  [DiT-Direct-WA512] step 40000/50000 | loss=0.0283 | 2431.9s
+  [DiT-Direct-WA512] step 50000/50000 | loss=0.0353 | 3039.7s
+  [Direct-WA512-59NFE s=101] 1-NNA=58.01% COV=47.27% MMD=2.4782 JSD=0.01563 1C=92.58% (>=99%=94.14%) Eik=0.103
+  [Direct-WA512-59NFE s=202] 1-NNA=57.03% COV=50.0% MMD=2.4583 JSD=0.01528 1C=88.67% (>=99%=91.8%) Eik=0.1206
+  [Direct-WA512-59NFE s=303] 1-NNA=58.79% COV=47.27% MMD=2.482 JSD=0.01413 1C=91.8% (>=99%=93.75%) Eik=0.1274
+
+--- [2/6] DiT on 2stage_gn_p050 (50000 steps, N=5422) ---
+  [DiT-2stage_gn_p050] step 10000/50000 | loss=0.3836 | 616.1s
+  [DiT-2stage_gn_p050] step 20000/50000 | loss=0.2412 | 1228.0s
+  [DiT-2stage_gn_p050] step 30000/50000 | loss=0.1711 | 1841.9s
+  [DiT-2stage_gn_p050] step 40000/50000 | loss=0.1609 | 2455.3s
+  [DiT-2stage_gn_p050] step 50000/50000 | loss=0.1160 | 3069.4s
+  [2stage_gn_p050-59NFE s=101] 1-NNA=60.74% COV=44.53% MMD=2.4235 JSD=0.01586 1C=78.52% (>=99%=82.42%) Eik=0.1162
+  [2stage_gn_p050-59NFE s=202] 1-NNA=58.01% COV=49.61% MMD=2.4051 JSD=0.01701 1C=82.81% (>=99%=86.33%) Eik=0.1258
+  [2stage_gn_p050-59NFE s=303] 1-NNA=58.98% COV=46.88% MMD=2.3625 JSD=0.0174 1C=80.08% (>=99%=88.28%) Eik=0.1199
+
+--- [3/6] DiT on 2stage_dfI_p050 (40000 steps, N=5422) ---
+  [DiT-2stage_dfI_p050] step  8000/40000 | loss=0.4215 | 502.2s
+  [DiT-2stage_dfI_p050] step 16000/40000 | loss=0.2819 | 993.3s
+  [DiT-2stage_dfI_p050] step 24000/40000 | loss=0.1957 | 1483.3s
+  [DiT-2stage_dfI_p050] step 32000/40000 | loss=0.1605 | 1974.1s
+  [DiT-2stage_dfI_p050] step 40000/40000 | loss=0.1900 | 2462.3s
+  [2stage_dfI_p050-59NFE s=101] 1-NNA=58.98% COV=45.7% MMD=2.3442 JSD=0.01791 1C=78.91% (>=99%=83.2%) Eik=0.1297
+  [2stage_dfI_p050-59NFE s=202] 1-NNA=60.55% COV=42.19% MMD=2.4313 JSD=0.01735 1C=89.84% (>=99%=91.8%) Eik=0.1168
+  [2stage_dfI_p050-59NFE s=303] 1-NNA=63.28% COV=44.14% MMD=2.3759 JSD=0.01683 1C=78.91% (>=99%=81.64%) Eik=0.113
+
+--- [4/6] DiT on 2stage_gn_p000 (25000 steps, N=5422) ---
+  [DiT-2stage_gn_p000] step  5000/25000 | loss=0.3002 | 304.7s
+  [DiT-2stage_gn_p000] step 10000/25000 | loss=0.2170 | 609.7s
+  [DiT-2stage_gn_p000] step 15000/25000 | loss=0.1562 | 915.1s
+  [DiT-2stage_gn_p000] step 20000/25000 | loss=0.1211 | 1222.8s
+  [DiT-2stage_gn_p000] step 25000/25000 | loss=0.0990 | 1528.6s
+  [2stage_gn_p000-59NFE s=101] 1-NNA=53.71% COV=48.83% MMD=2.3309 JSD=0.01677 1C=74.61% (>=99%=80.86%) Eik=0.1229
+  [2stage_gn_p000-59NFE s=202] 1-NNA=56.45% COV=50.39% MMD=2.3715 JSD=0.01662 1C=81.64% (>=99%=85.94%) Eik=0.1213
+  [2stage_gn_p000-59NFE s=303] 1-NNA=55.27% COV=51.95% MMD=2.3752 JSD=0.0163 1C=74.61% (>=99%=82.03%) Eik=0.1309
+
+--- [5/6] DiT on 2stage_gn_p100 (25000 steps, N=5422) ---
+  [DiT-2stage_gn_p100] step  5000/25000 | loss=0.5049 | 306.2s
+  [DiT-2stage_gn_p100] step 10000/25000 | loss=0.4892 | 613.1s
+  [DiT-2stage_gn_p100] step 15000/25000 | loss=0.4625 | 923.2s
+  [DiT-2stage_gn_p100] step 20000/25000 | loss=0.4411 | 1229.3s
+  [DiT-2stage_gn_p100] step 25000/25000 | loss=0.3717 | 1535.4s
+  [2stage_gn_p100-59NFE s=101] 1-NNA=65.82% COV=46.48% MMD=2.9719 JSD=0.01959 1C=52.73% (>=99%=58.59%) Eik=0.1896
+  [2stage_gn_p100-59NFE s=202] 1-NNA=61.33% COV=46.09% MMD=2.8469 JSD=0.02085 1C=60.16% (>=99%=65.62%) Eik=0.2033
+  [2stage_gn_p100-59NFE s=303] 1-NNA=63.09% COV=44.14% MMD=3.0644 JSD=0.02674 1C=51.95% (>=99%=60.16%) Eik=0.2107
+
+--- [6/6] DiT on Global Dense 7,441-D -> 512-D VAE (30k steps) ---
+  [TMLR-2] Loading gd_ds: /content/work/tmlr_phase1/tmlr1/global_dense_7441/p2_gd7441_tr8sh.pt
+  [DiT-GlobalDense-7441] step  6000/30000 | loss=0.0987 | 367.5s
+  [DiT-GlobalDense-7441] step 12000/30000 | loss=0.0619 | 733.9s
+  [DiT-GlobalDense-7441] step 18000/30000 | loss=0.0407 | 1102.0s
+  [DiT-GlobalDense-7441] step 24000/30000 | loss=0.0190 | 1471.4s
+  [DiT-GlobalDense-7441] step 30000/30000 | loss=0.0415 | 1845.4s
+  [GlobalDense7441-59NFE s=101] 1-NNA=55.27% COV=50.78% MMD=2.5359 JSD=0.01586 1C=80.47% (>=99%=87.11%) Eik=0.0994
+  [GlobalDense7441-59NFE s=202] 1-NNA=65.62% COV=51.17% MMD=2.5926 JSD=0.01571 1C=81.25% (>=99%=87.89%) Eik=0.1221
+  [GlobalDense7441-59NFE s=303] 1-NNA=57.03% COV=50.78% MMD=2.5499 JSD=0.01572 1C=81.25% (>=99%=88.67%) Eik=0.1112
+
+[Branch Rule 1] prune_stage2_vae=False -> winner=2stage_gn_p050 (Direct512: F1=85.288%, 1NNA=57.94%, COV=48.18%, 1C=91.02% | 2Stage: F1=85.708%, 1NNA=59.24%, COV=47.01%, 1C=80.47%)
+
+[Stop Alert 1 TRIGGERED] Winning 2stage_gn_p050 has 1-NNA=59.24% / COV=47.01% -> Running wider H=512, depth=12, 60k rescue DiT...
+  [DiT-2stage_gn_p050-H512] step 12000/60000 | loss=0.2761 | 1084.4s
+  [DiT-2stage_gn_p050-H512] step 24000/60000 | loss=0.1475 | 2167.3s
+  [DiT-2stage_gn_p050-H512] step 36000/60000 | loss=0.0955 | 3250.8s
+  [DiT-2stage_gn_p050-H512] step 48000/60000 | loss=0.0731 | 4333.9s
+  [DiT-2stage_gn_p050-H512] step 60000/60000 | loss=0.0794 | 5419.0s
+  [2stage_gn_p050-H512-59NFE s=101] 1-NNA=57.62% COV=46.09% MMD=2.3769 JSD=0.0164 1C=84.38% (>=99%=88.67%) Eik=0.1058
+  [2stage_gn_p050-H512-59NFE s=202] 1-NNA=58.79% COV=43.75% MMD=2.4873 JSD=0.01727 1C=86.33% (>=99%=90.62%) Eik=0.1292
+  [2stage_gn_p050-H512-59NFE s=303] 1-NNA=58.4% COV=46.48% MMD=2.4522 JSD=0.01588 1C=85.55% (>=99%=88.28%) Eik=0.1036
+
+--- TMLR-2: Unconditional Reflow-2 on 2stage_gn_p050_H512_60k (16,384 exact pairs, pseudo-Huber) ---
+  [Reflow-2 PseudoHuber] step  5000/15000 | loss=0.15417 | 451.6s
+  [Reflow-2 PseudoHuber] step 10000/15000 | loss=0.09219 | 903.1s
+  [Reflow-2 PseudoHuber] step 15000/15000 | loss=0.06626 | 1355.7s
+  [Reflow2-2NFE s=101] 1-NNA=63.87% COV=33.98% MMD=2.535 JSD=0.02712 1C=81.64% (>=99%=83.98%) Eik=0.1128
+  [Reflow2-2NFE s=202] 1-NNA=66.8% COV=38.28% MMD=2.5441 JSD=0.03678 1C=86.72% (>=99%=89.45%) Eik=0.12
+  [Reflow2-2NFE s=303] 1-NNA=64.06% COV=35.55% MMD=2.4764 JSD=0.03215 1C=83.2% (>=99%=85.16%) Eik=0.1121
+  [Reflow2-4NFE s=101] 1-NNA=64.45% COV=35.16% MMD=2.4763 JSD=0.02588 1C=83.2% (>=99%=86.72%) Eik=0.1004
+  [Reflow2-4NFE s=202] 1-NNA=65.43% COV=37.89% MMD=2.5414 JSD=0.03467 1C=90.23% (>=99%=91.41%) Eik=0.1001
+  [Reflow2-4NFE s=303] 1-NNA=65.23% COV=36.33% MMD=2.4801 JSD=0.03224 1C=85.55% (>=99%=86.33%) Eik=0.0961
+  [Reflow2-8NFE s=101] 1-NNA=64.45% COV=36.72% MMD=2.4931 JSD=0.02398 1C=85.55% (>=99%=87.5%) Eik=0.0963
+  [Reflow2-8NFE s=202] 1-NNA=64.45% COV=39.84% MMD=2.5199 JSD=0.03209 1C=89.45% (>=99%=91.41%) Eik=0.0942
+  [Reflow2-8NFE s=303] 1-NNA=65.82% COV=39.06% MMD=2.4899 JSD=0.02912 1C=87.5% (>=99%=89.06%) Eik=0.0944
+  [Reflow2-16NFE s=101] 1-NNA=64.65% COV=36.72% MMD=2.5003 JSD=0.02343 1C=86.33% (>=99%=87.89%) Eik=0.0927
+  [Reflow2-16NFE s=202] 1-NNA=63.09% COV=41.41% MMD=2.5059 JSD=0.02973 1C=88.67% (>=99%=90.23%) Eik=0.0935
+  [Reflow2-16NFE s=303] 1-NNA=65.62% COV=40.23% MMD=2.4856 JSD=0.02737 1C=90.23% (>=99%=91.8%) Eik=0.0909
+
+--- TMLR-2: Unconditional Soft-Release Spectral Editing (N=16 x 4 seeds, t_rel in {0.30, 0.45, 0.60}) ---
+  [Soft-Release t_rel=0.30] 1C=93.75% | Eik=0.1092 | SrcIoU=38.45% | Div=1.8026
+  [Soft-Release t_rel=0.45] 1C=92.19% | Eik=0.1128 | SrcIoU=39.58% | Div=0.9811
+  [Soft-Release t_rel=0.60] 1C=81.25% | Eik=0.1192 | SrcIoU=39.26% | Div=0.3588
+
+--- TMLR-2: Spatial Anchor Swap Quantitative Locality (N=32 unseen pairs) ---
+  [Spatial Swap N=32] Raw 1C=46.88% -> Polish30 1C=40.62% (337.2ms) | UpperL1=0.00537 LowerL1=0.02835
+[RUN_LOG SAVED] /content/work/run_logs/20261225_082558_TMLR2_full5422_dit_reflow_edit.json (peak_vram=3.5809 GB, wall=25802.28s)
+
+================ TMLR-2 COMPLETE ================
