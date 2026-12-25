@@ -486,7 +486,14 @@ def main():
     gd_dir = os.path.join(args.tmlr1_dir, "global_dense_7441")
     gd_ck = safe_load(os.path.join(gd_dir, "phase1_global_dense_7441.pt"), map_location=device)
     gd_inr = GlobalDense7441INR().to(device); gd_inr.load_state_dict(gd_ck["state_dict"]); gd_inr.eval(); gd_inr.freeze_bases_()
-    gd_ds = safe_load(os.path.join(gd_dir, "p2_gd7441_tr16sh.pt"))
+    gd_ds_path = os.path.join(gd_dir, "p2_gd7441_tr16sh.pt")
+    if not os.path.exists(gd_ds_path):
+        import glob
+        cands_gd = sorted(glob.glob(os.path.join(gd_dir, "p2_gd7441_tr*sh.pt")), key=os.path.getmtime, reverse=True)
+        assert cands_gd, f"No GlobalDense P2 dataset found in {gd_dir}"
+        gd_ds_path = cands_gd[0]
+    print(f"  [TMLR-2] Loading gd_ds: {gd_ds_path}", flush=True)
+    gd_ds = safe_load(gd_ds_path)
     gd_cm, gd_cs = gd_ds["code_mean"].float().to(device), gd_ds["code_std"].float().clamp_min(1e-5).to(device)
     gd_vck = safe_load(os.path.join(gd_dir, "vae_gd7441", "best.pt"), map_location="cpu")
     gd_vae = SVDSkipFisherKLVAE(gd_inr.code_dim, 32, 16, 768, True, -7.0, 512).to(device).eval()
@@ -547,6 +554,7 @@ def main():
     opt_rf = torch.optim.AdamW(rf2.parameters(), lr=1.5e-4, weight_decay=1e-4)
     rf_steps = 15000
     sched_rf = torch.optim.lr_scheduler.CosineAnnealingLR(opt_rf, T_max=rf_steps, eta_min=1e-5)
+    scaler_rf = make_grad_scaler(enabled=(amp_dtype == torch.float16))
     z0_d, z1_d, w_dev = z0_p.to(device), z1_p.to(device), spec_win["w_energy"].to(device)
     t_rf = time.time()
     for step in range(1, rf_steps + 1):
@@ -562,8 +570,14 @@ def main():
             diff = v_pred - v_tgt
             c_h = 0.05
             loss = ((torch.sqrt(diff ** 2 + c_h ** 2) - c_h) * w_dev[None, :]).mean()
-        loss.backward(); torch.nn.utils.clip_grad_norm_(rf2.parameters(), 1.0)
-        opt_rf.step(); sched_rf.step()
+        old_sc = scaler_rf.get_scale() if scaler_rf.is_enabled() else 1.0
+        scaler_rf.scale(loss).backward()
+        scaler_rf.unscale_(opt_rf)
+        torch.nn.utils.clip_grad_norm_(rf2.parameters(), 1.0)
+        scaler_rf.step(opt_rf)
+        scaler_rf.update()
+        if (not scaler_rf.is_enabled()) or (scaler_rf.get_scale() >= old_sc):
+            sched_rf.step()
         with torch.no_grad():
             for pe, p in zip(rf2_ema.parameters(), rf2.parameters()):
                 pe.lerp_(p, 0.003)
