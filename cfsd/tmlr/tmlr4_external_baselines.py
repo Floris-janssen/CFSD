@@ -224,8 +224,8 @@ def run_explicit_triplane_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_
         safe_torch_save(tri.state_dict(), ck_p)
 
     with torch.no_grad():
-        tr_z = torch.cat([tri.encode(tr_gt[s:s + 64, ::4, :].to(device))[0].cpu() for s in range(0, tr_gt.shape[0], 64)])
-        va_z = torch.cat([tri.encode(va_gt[s:s + 64, ::4, :].to(device))[0].cpu() for s in range(0, va_gt.shape[0], 64)])
+        tr_z = torch.cat([tri.encode(tr_gt[s:s + 64, ::4, :].to(device))[0].reshape(-1, 512).cpu() for s in range(0, tr_gt.shape[0], 64)])
+        va_z = torch.cat([tri.encode(va_gt[s:s + 64, ::4, :].to(device))[0].reshape(-1, 512).cpu() for s in range(0, va_gt.shape[0], 64)])
 
     recon = eval_all677_unitcube(tri, va_z, va_gt, va_sf, "TriplaneSDF-677", device, amp_dtype)
     inf_vram, e2e_ms = measure_infer_vram_and_ms(tri, va_z[:1], device, amp_dtype)
@@ -526,7 +526,7 @@ def run_cfsd_parity_rows(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref_256_uc
             vae.load_state_dict(safe_load(os.path.join(vdir, "best.pt"), map_location=device)["model_state_dict"]); vae.eval()
             tr_nw = ((tr_cw - cmw) / csw).to(device)
             with torch.no_grad():
-                tr_zw = torch.cat([vae.encode(tr_nw[s:s + 256])[0].cpu() for s in range(0, tr_nw.shape[0], 256)])
+                tr_zw = torch.cat([vae.encode(tr_nw[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, tr_nw.shape[0], 256)])
             spw = build_spectral_transform(tr_zw, gn_weights=None, whiten_p=0.0, device=device)
             emaw, _, vramw = train_uncond_dit(spw["Z_norm"], spw["w_energy"], os.path.join(out_dir, f"dit_2stage_n{n_tr}_{dit_steps}.pt"), f"Parity-2Stage-{n_tr}", steps=dit_steps, device=device, amp_dtype=amp_dtype)
             cm_d, cs_d = cmw.to(device), csw.to(device)

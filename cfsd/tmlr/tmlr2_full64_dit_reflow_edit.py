@@ -43,7 +43,7 @@ from cfsd.tmlr.tmlr1_full64_rep_and_vae import GlobalDense7441INR, load_all_val_
 
 def build_spectral_transform(train_z: torch.Tensor, gn_weights: torch.Tensor = None, whiten_p: float = 0.50, device="cuda"):
     """Build lossless 512->512 energy-ordered (optionally GN-weighted) orthogonal rotation + semi-whitening."""
-    X = train_z.float()
+    X = train_z.float().reshape(train_z.shape[0], -1)
     mu = X.mean(dim=0, keepdim=True)
     Xc = X - mu
     if gn_weights is not None:

@@ -427,8 +427,8 @@ def main():
         vae = SVDSkipFisherKLVAE(inr_1792.code_dim, 32, 16, 768, True, -7.0, 512, torch.zeros(512, inr_1792.code_dim), torch.zeros(inr_1792.code_dim, 512)).to(device)
         vae.load_state_dict(ck_v["model_state_dict"]); vae.eval()
         with torch.no_grad():
-            tr_z = torch.cat([vae.encode(tr_n[s:s + 256])[0].cpu() for s in range(0, tr_n.shape[0], 256)])
-            va_z = torch.cat([vae.encode(va_n[s:s + 256])[0].cpu() for s in range(0, va_n.shape[0], 256)])
+            tr_z = torch.cat([vae.encode(tr_n[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, tr_n.shape[0], 256)])
+            va_z = torch.cat([vae.encode(va_n[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, va_n.shape[0], 256)])
         cm_d, cs_d = cm_w.to(device), cs_w.to(device)
         dec_fn = lambda z: vae.decode(z) * cs_d + cm_d
         return tr_z, va_z, dec_fn
@@ -481,7 +481,7 @@ def main():
         gd_vae = SVDSkipFisherKLVAE(7441, 32, 16, 768, True, -7.0, 512, torch.zeros(512, 7441), torch.zeros(7441, 512)).to(device)
         gd_vae.load_state_dict(safe_load(gd_v, map_location=device)["model_state_dict"]); gd_vae.eval()
         with torch.no_grad():
-            tr_zg = torch.cat([gd_vae.encode(tr_gn[s:s + 256])[0].cpu() for s in range(0, tr_gn.shape[0], 256)])
+            tr_zg = torch.cat([gd_vae.encode(tr_gn[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, tr_gn.shape[0], 256)])
         sp_g = build_spectral_transform(tr_zg, gn_weights=None, whiten_p=0.0, device=device)
         ema_g, _, _ = train_uncond_dit(sp_g["Z_norm"], sp_g["w_energy"], os.path.join(args.out_dir, "dit_gd7441_50k.pt"), "GD7441-50k", steps=50000, device=device, amp_dtype=amp_dtype)
         cm_gd, cs_gd = cm_g.to(device), cs_g.to(device)

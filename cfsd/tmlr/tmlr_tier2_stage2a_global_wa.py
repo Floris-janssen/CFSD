@@ -297,7 +297,7 @@ def main():
     vae = SVDSkipFisherKLVAE(1792, 32, 16, 768, True, -7.0, 512, torch.zeros(512, 1792), torch.zeros(1792, 512)).to(device)
     vae.load_state_dict(safe_load(os.path.join(vae_dir, "best.pt"), map_location=device)["model_state_dict"]); vae.eval()
     with torch.no_grad():
-        tr_z = torch.cat([vae.encode(tr_n[s:s + 256].to(device))[0].cpu() for s in range(0, 1024, 256)])
+        tr_z = torch.cat([vae.encode(tr_n[s:s + 256].to(device))[0].reshape(-1, 512).cpu() for s in range(0, 1024, 256)])
     spec = build_spectral_transform(tr_z, gn_weights=None, whiten_p=0.0, device=device)
     ema, dw, dv = train_uncond_dit(spec["Z_norm"], spec["w_energy"], os.path.join(args.out_dir, "dit_global_wa1792_50k.pt"), "GlobalWA1792-50k", steps=args.dit_steps, device=device, amp_dtype=amp_dtype)
     cm_d, cs_d = cm.to(device), cs.to(device)

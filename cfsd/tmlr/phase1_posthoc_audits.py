@@ -113,13 +113,26 @@ def main():
     va_other_256_uc = np.stack([to_unit_cube(va_gt[272 + i].numpy()[rng.choice(va_gt.shape[1], 2048, replace=False)]) for i in range(256)], 0).astype(np.float32)
     tr_gt_all_uc = np.stack([to_unit_cube(tr_gt_all[i].numpy()[rng.choice(tr_gt_all.shape[1], 2048, replace=False)]) for i in range(tr_gt_all.shape[0])], 0).astype(np.float32)
 
-    results = {"coord_scale": COORD_SCALE_TAG, "gpu_name": gpu_name, "nn_audits_20draw_matched256": {}}
+    partial_p = os.path.join(args.out_dir, "partial_results.json")
+    if os.path.exists(partial_p):
+        results = json.load(open(partial_p))
+        results.setdefault("nn_audits_20draw_matched256", {})
+        print(f"  [Resume] Loaded partial_results.json keys={list(results.keys())}", flush=True)
+    else:
+        results = {"coord_scale": COORD_SCALE_TAG, "gpu_name": gpu_name, "nn_audits_20draw_matched256": {}}
+
+    def _save_partial():
+        with open(partial_p, "w") as _f:
+            json.dump(results, _f, indent=2)
 
     # Real-Val calibration baseline against both 5,422 and 1,024 train pools
-    cal_5422 = matched_pool_train_nn(gt_ref_256_uc, tr_gt_all_uc, va_other_256_uc, n_draws=20, device=device)
-    cal_1024 = matched_pool_train_nn(gt_ref_256_uc, tr_gt_all_uc[:1024], va_other_256_uc, n_draws=20, device=device)
-    results["real_val_calibration_5422"] = cal_5422
-    results["real_val_calibration_1024"] = cal_1024
+    if "real_val_calibration_5422" not in results:
+        results["real_val_calibration_5422"] = matched_pool_train_nn(gt_ref_256_uc, tr_gt_all_uc, va_other_256_uc, n_draws=20, device=device)
+        _save_partial()
+    if "real_val_calibration_1024" not in results:
+        results["real_val_calibration_1024"] = matched_pool_train_nn(gt_ref_256_uc, tr_gt_all_uc[:1024], va_other_256_uc, n_draws=20, device=device)
+        _save_partial()
+    cal_5422 = results["real_val_calibration_5422"]
     print(f"  [RealValCal 5422] ratio={cal_5422['matched_ratio_tr_over_val']} near={cal_5422['matched_near_copy_pct']}% uniq={cal_5422['matched_unique_nn_ratio']}", flush=True)
 
     wa_p1 = os.path.join(args.work_dir, "ckpts", "phase1_wa1792.pt")
@@ -142,7 +155,7 @@ def main():
         vae = SVDSkipFisherKLVAE(inr_1792.code_dim, 32, 16, 768, True, -7.0, 512, torch.zeros(512, inr_1792.code_dim), torch.zeros(inr_1792.code_dim, 512)).to(device)
         vae.load_state_dict(ck_v["model_state_dict"]); vae.eval()
         with torch.no_grad():
-            tr_z = torch.cat([vae.encode(tr_n[s:s + 256])[0].cpu() for s in range(0, tr_n.shape[0], 256)])
+            tr_z = torch.cat([vae.encode(tr_n[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, tr_n.shape[0], 256)])
         cm_d, cs_d = cm_w.to(device), cs_w.to(device)
         return tr_z, (lambda z: vae.decode(z) * cs_d + cm_d)
 
@@ -154,6 +167,8 @@ def main():
             os.path.join(args.work_dir, "tmlr2", "dit_2stage_gn_p000.pt"),
         ]),
     ]:
+        if lbl in results["nn_audits_20draw_matched256"]:
+            print(f"  [Resume] Skipping cached {lbl}", flush=True); continue
         dit_p = next((p for p in dit_candidates if os.path.exists(p)), None)
         vdir = os.path.join(args.work_dir, "tmlr1", vname)
         if not dit_p or not os.path.exists(os.path.join(vdir, "best.pt")):
@@ -167,12 +182,13 @@ def main():
         nm = matched_pool_train_nn(pcs, tr_gt_all_uc, va_other_256_uc, n_draws=20, device=device)
         save_nn_gallery_bundle(pcs, tr_gt_all_uc, os.path.join(args.out_dir, f"nn_gt_{lbl}.npz"), device=device)
         results["nn_audits_20draw_matched256"][lbl] = nm
+        _save_partial()
         print(f"  [TrainNN {lbl}] ratio={nm['matched_ratio_tr_over_val']} d_tr={nm['matched_d_tr_mean_x1e3']} near={nm['matched_near_copy_pct']}% uniq={nm['matched_unique_nn_ratio']}", flush=True)
 
     # 1b. Direct-WA-512 (2,048 ckpt)
     d5_dit_p = os.path.join(args.work_dir, "tmlr2", "dit_direct_wa512.pt")
     d5_sh_dir = os.path.join(args.work_dir, "p2_cache", "p2_direct_wa512", "train")
-    if os.path.exists(d5_dit_p) and os.path.exists(os.path.join(d5_sh_dir, "codes_shard_000.pt")):
+    if "direct_wa512" not in results["nn_audits_20draw_matched256"] and os.path.exists(d5_dit_p) and os.path.exists(os.path.join(d5_sh_dir, "codes_shard_000.pt")):
         sh_files = sorted(f for f in os.listdir(d5_sh_dir) if f.startswith("codes_shard_") and f.endswith(".pt"))[:16]
         cs_l, fs_l = [], []
         for fn in sh_files:
@@ -191,12 +207,13 @@ def main():
         nm5 = matched_pool_train_nn(pcs5, tr_gt_all_uc[:tr_c5.shape[0]], va_other_256_uc, n_draws=20, device=device)
         save_nn_gallery_bundle(pcs5, tr_gt_all_uc[:tr_c5.shape[0]], os.path.join(args.out_dir, "nn_gt_direct_wa512.npz"), device=device)
         results["nn_audits_20draw_matched256"]["direct_wa512"] = nm5
+        _save_partial()
         print(f"  [TrainNN direct_wa512] ratio={nm5['matched_ratio_tr_over_val']} d_tr={nm5['matched_d_tr_mean_x1e3']} near={nm5['matched_near_copy_pct']}% uniq={nm5['matched_unique_nn_ratio']}", flush=True)
 
     # 1c. GlobalDense-7441 (N_tr=1,024)
     gd_dir = os.path.join(args.work_dir, "tmlr1", "global_dense_7441")
     gd_dit_p = os.path.join(args.work_dir, "tmlr2", "dit_global_dense_7441.pt")
-    if os.path.exists(gd_dit_p) and os.path.exists(os.path.join(gd_dir, "vae_gd7441", "best.pt")):
+    if "global_dense_7441" not in results["nn_audits_20draw_matched256"] and os.path.exists(gd_dit_p) and os.path.exists(os.path.join(gd_dir, "vae_gd7441", "best.pt")):
         gd_ck = safe_load(os.path.join(gd_dir, "phase1_global_dense_7441.pt"), map_location=device)
         gd_inr = GlobalDense7441INR().to(device)
         gd_inr.load_state_dict(gd_ck["state_dict"]); gd_inr.eval(); gd_inr.freeze_bases_()
@@ -206,7 +223,7 @@ def main():
         gd_vae = SVDSkipFisherKLVAE(7441, 32, 16, 768, True, -7.0, 512, torch.zeros(512, 7441), torch.zeros(7441, 512)).to(device)
         gd_vae.load_state_dict(safe_load(os.path.join(gd_dir, "vae_gd7441", "best.pt"), map_location=device)["model_state_dict"]); gd_vae.eval()
         with torch.no_grad():
-            tr_zg = torch.cat([gd_vae.encode(tr_gn[s:s + 256])[0].cpu() for s in range(0, tr_gn.shape[0], 256)])
+            tr_zg = torch.cat([gd_vae.encode(tr_gn[s:s + 256])[0].reshape(-1, 512).cpu() for s in range(0, tr_gn.shape[0], 256)])
         sp_g = build_spectral_transform(tr_zg, gn_weights=None, whiten_p=0.0, device=device)
         ckg = safe_load(gd_dit_p, map_location=device)
         emag = UncondSpectralDiT1D(n_tokens=16, tok_dim=32, dim=int(ckg.get("dim", 384)), depth=int(ckg.get("depth", 12)), heads=int(ckg.get("heads", 6))).to(device)
@@ -215,6 +232,7 @@ def main():
         pcsg = _sample_seed101_pcs(emag, sp_g, lambda z: gd_vae.decode(z) * cs_gd + cm_gd, gd_inr, device, amp_dtype, os.path.join(args.out_dir, "meshes_global_dense_7441"))
         nmg = matched_pool_train_nn(pcsg, tr_gt_all_uc[:1024], va_other_256_uc, n_draws=20, device=device)
         results["nn_audits_20draw_matched256"]["global_dense_7441"] = nmg
+        _save_partial()
         print(f"  [TrainNN global_dense_7441] ratio={nmg['matched_ratio_tr_over_val']} d_tr={nmg['matched_d_tr_mean_x1e3']} near={nmg['matched_near_copy_pct']}% uniq={nmg['matched_unique_nn_ratio']}", flush=True)
 
     # Flag p=0.00 vs p=0.50 memorization trade-off explicitly
@@ -226,7 +244,7 @@ def main():
 
     # 2. Bounded 1,200-step Chair Phase 2 validation step-parity audit (val[0:128] on WA-1792)
     n_aud = int(args.audit_val1200_n)
-    if n_aud > 0:
+    if n_aud > 0 and "chair_val_step_parity_audit" not in results:
         print(f"\n--- [Phase 1.2] Chair WA-1792 Val Step-Parity Audit (1,200 vs 1,600 on val[0:{n_aud}]) ---", flush=True)
         wa_mean = safe_load(wa_p1)["train_code_mean"].float().to(device)
         cfg_p2 = dict(cfg["phase2"]); cfg_p2["steps"] = 1200; cfg_p2["lr"] = 2.5e-2
