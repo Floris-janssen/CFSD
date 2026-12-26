@@ -1,163 +1,144 @@
-# CFSD: Canonical Frame Spectral Diffusion
+# Resolving Compression Collapse in Spatially-Localized Weight-Space 3D Signed Distance Functions
 
-**Spatially-Localized, Gauge-Free 3D Weight-Space Diffusion with a Fisher-Riemannian Spectral Bottleneck.**
+Code, raw experiment logs, figure generators, and the full LaTeX manuscript ([`paper_tmlr/main.pdf`](paper_tmlr/main.pdf)) for our empirical design-space and low-VRAM efficiency study on **unconditional weight-space 3D SDF representation, compression, and flow-matching generation**.
 
-CFSD is a 3D generative modeling framework for continuous Signed Distance Functions (SDFs) on `EPFL-IVRL/ShapeNetSDF`. Instead of diffusing unaligned neural network weights (which suffer from permutation and scaling symmetries) or flat auto-decoder latents, CFSD decomposes 3D shape generation into three structured stages:
+Global sinusoidal implicit neural representations (INRs) suffer severe *compression collapse* when projected into compact latent spaces (e.g., 512-D). On `EPFL-IVRL/ShapeNetSDF` Chairs (**5,422 train / 677 unseen validation**, locked `unit_cube_[-0.5,0.5]` evaluation at $128^3$ narrowband Marching Cubes), we diagnose three coupled causes—cross-layer Fourier phase interference, nullspace/bilinear cross-term drift, and isotropic weight-vs-surface sensitivity mismatch—and evaluate two low-VRAM unconditional weight-atom paradigms built on a frozen 3-layer base INR ($D{=}384$, $\omega \le 11.5$) with QR-orthonormal atom dictionaries and $M{=}8$ bounded, unnormalized 3D Gaussian spatial anchors:
 
-1. **Spatially-Localized Gauge-Free Canonical Weight Space (Phases 1–2):**
-   A shared frozen Implicit Neural Representation (INR) base frame with QR-orthonormal projections $(U_l, V_l)$ and $M = 8$ unsupervised 3D Gaussian spatial anchor envelopes $\{g_m(x)\}_{m=1}^M$. Fixing $(U_l, V_l)$ eliminates neuron permutation ($S_D$) and bilinear ($GL(r)$) gauge symmetries, while spatial anchors isolate fine local geometry (e.g., caster wheels, thin legs, armrests, airplane wings) without category-specific heuristics.
-2. **Fisher-Riemannian 512-D Spectral VAE (Phase 3):**
-   Raw neural-field weight space is non-Euclidean with respect to 3D surface geometry. A semi-whitened ($p = 0.50$) Fisher-SVD skip KL-VAE—trained with curvature/thin-slab adaptive 3D SDF supervision and CLIP semantic alignment on coarse tokens—compresses canonical weight cores into a geometry-aligned, coarse-to-fine ordered `512-D` (`32×16`) spectral latent space.
-3. **Spectral Flow Matching DiT (Phase 4):**
-   A `16×32` Diffusion Transformer trained with spectral energy-weighted Rectified Flow in two stages: unconditional prior warmup (Stage 4A) followed by warm-started dual text conditioning (Stage 4B, combining pooled OpenCLIP via adaLN-Zero with an 8-query Perceiver Resampler over Flan-T5 tokens). Supports second-order Heun ODE sampling with Autoguidance, Limited-Interval APG, and soft-release coarse-to-fine part editing.
-
-For the complete mathematical derivation, 36-item ablation/failure postmortem (v0–v3), and literature review, see [docs/CFSD_V4_RESEARCH_ROADMAP_AND_POSTMORTEM.md](docs/CFSD_V4_RESEARCH_ROADMAP_AND_POSTMORTEM.md).
+1. **Two-Stage `WA-1792 -> 512-D Skip KL-VAE`** — 1,792-D linear orthonormal weight-atom codes compressed with dataset-averaged diagonal Gauss-Newton sensitivity scaling ($D_F$) and thin-slab 3D SDF distillation ($\mathcal{L}_{\mathrm{3D}}$).
+2. **Zero-VAE `Direct-WA-512`** — a direct 512-D orthonormal weight-atom dictionary feeding the 1D Flow Matching DiT without any Stage 2 VAE.
 
 ---
 
-## Repository Layout
+## Key Verified Results (`unit_cube_[-0.5,0.5]`, $128^3$ NB MC)
 
-```text
-CFSD/
-├── pyproject.toml                       # Package definition (cfsd==4.0.0)
-├── configs/
-│   └── v4_default.yaml                  # Hyperparameters and evaluation gate thresholds
-├── docs/
-│   ├── CFSD_V4_RESEARCH_ROADMAP_AND_POSTMORTEM.md
-│   └── EXPERIMENT_AND_FAILURE_LEDGER.md # Permanent ledger of every Gate 0–5 run (pass & fail)
-├── formal/                              # Machine-checked Lean 4 proofs (5 core theorems, zero sorrys)
-│   └── CFSD/{LinAlg,GaugeIsometry,LinearConvexity,FisherCompression}.lean
-├── cfsd/
-│   ├── io_utils.py                      # Atomic checkpoint I/O, AMP helpers, experiment registry
-│   ├── metrics.py                       # Marching Cubes, uCD2, F@1%, Eikonal MAE, MMD/COV/1-NNA, JSD
-│   ├── render.py                        # Pure-NumPy/Pillow anti-aliased solid-triangle mesh renderer
-│   ├── models/
-│   │   ├── phase1_localized_inr.py      # LocalizedCanonicalINR_V4 & FastLocalizedINR_V4
-│   │   ├── phase3_spectral_vae.py       # SVDSkipFisherKLVAE with CLIP semantic alignment head
-│   │   ├── phase4_spectral_dit.py       # TextCondLatentDiT1D_V4 (Perceiver-T5) & EMAModel
-│   │   └── sampler.py                   # Heun ODE sampler (uncond, pure_vc, autoguidance, interval_apg)
-│   ├── trainers/
-│   │   ├── phase1_trainer.py            # Phase 1 localized base frame trainer
-│   │   ├── phase2_fitter.py             # Fused AMP + tetrahedral FD Eikonal + FP32 diagonal Fisher
-│   │   ├── phase3_trainer.py            # Fisher-SVD VAE + thin-slab 3D surface distillation
-│   │   └── phase4_trainer.py            # Stage 4A unconditional & Stage 4B warm-started text DiT
-│   └── gates/
-│       ├── gate0_render_audit.py        # Gate 0: Shaded triangle-mesh visual audit
-│       ├── gate1_base_contract.py       # Gate 1: Base INR noise tolerance, locality & convexity tests
-│       ├── gate2_pilot.py               # Gate 2: Pilot & zero-VAE 512-D Fisher-SVD projection floor
-│       ├── gate3_vae_contract.py        # Gate 3: Full Phase 1+2 -> Stage 3 512-D Spectral VAE
-│       ├── gate4_dit_suite.py           # Gate 4: Stage 4A/4B DiT, 3-seed N=256, Reflow-2, Hero-48, 4-Arm Gauge
-│       └── gate5_multicategory.py       # Gate 5: Zero-tuning Airplanes & Tables generalization proof
-├── tests/
-│   └── test_smoke_cpu.py                # Fast CPU unit tests
-└── notebooks/
-    └── colab_runner.ipynb               # Lightweight Google Colab GPU runner
-```
+### Unseen 677-Chair Reconstruction & 512-D Compression (Table 2)
+
+| Method / Ablation | Dim | $N_{\mathrm{tr}}$ | Clean F@1% ($\uparrow$) | uCD$_2{\times}10^4$ ($\downarrow$) | IoU ($\uparrow$) | 1-Comp ($\uparrow$) | Noise15 F@1% ($\uparrow$) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Global Dense ($D{=}256$, no anchors) $\to$ VAE | 512 | 1,024 | 63.70% | 5.638 | 54.25% | 66.32% | 54.38% |
+| `WA-1792` $\to$ VAE (matched $N_{\mathrm{tr}}{=}1{,}024$ ctrl) | 512 | 1,024 | **81.29%** | **2.650** | **67.58%** | **67.80%** | **66.36%** |
+| Zero-VAE Linear SVD-512 ($D_F{=}I$, $\gamma{=}0.00$) | 512 | 5,422 | 72.47% | 3.569 | 59.78% | 67.21% | — |
+| Zero-VAE Linear SVD-512 (GN, $\gamma{=}0.50$) | 512 | 5,422 | **84.85%** | **1.936** | **71.36%** | **73.86%** | — |
+| `WA-1792` $\to$ VAE ($D_F{=}I$, $p{=}0.50$, $\mathcal{L}_{\mathrm{3D}}$) | 512 | 5,422 | 80.69% | 2.410 | 67.00% | 70.46% | 66.76% |
+| `WA-1792` $\to$ VAE ($D_F$, $p{=}0.50$, $\mathcal{L}_{\mathrm{3D}}{=}0$) | 512 | 5,422 | 84.52% | 1.950 | 71.03% | 72.97% | 68.71% |
+| **`WA-1792` $\to$ VAE ($D_F$, $p{=}0.50$, $\mathcal{L}_{\mathrm{3D}}$)** | 512 | 5,422 | **85.71%** | **1.793** | 72.51% | 74.00% | 69.94% |
+| **`Direct-WA-512` (Zero VAE)** | 512 | 2,048 | 85.29% | 1.973 | **75.59%** | **86.56%** | **81.74%** |
+
+At matched $N_{\mathrm{tr}}{=}1{,}024$, `WA-1792` lifts unseen 512-D SVD variance from **38.62%** (Global Dense) to **70.11%** unweighted / **80.43%** GN-weighted.
+
+### Matched 1,792-D $\to$ 512-D SVD Compression (`test[0:64]`, Same Anchors & $\omega \le 11.5$, Table 3c)
+
+| Method (Raw $(A,B)$ for `mLoRA-Asym`) | P2 1,792-D F@1% | Unwt 512-D F@1% | GN 512-D F@1% ($\pm$SE) | GN uCD$_2$/IoU | GN 1C / Eik | Drop |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Pretrained `mLoRA-Asym` (1,792-D) | 87.41% | 58.41% | 67.51% ($\pm$1.92) | 5.79 / 57.18% | 71.88% / 0.1619 | **-19.90 pt** |
+| Feature Concatenation (1,792-D) | 86.37% | **77.63%** | 80.50% ($\pm$1.60) | 2.61 / 68.39% | **81.25% / 0.1216** | -5.87 pt |
+| **`WA-1792` (Ours, Linear)** | **89.69%** | 71.30% | **83.17% ($\pm$1.33)** | **2.21 / 68.82%** | 71.88% / 0.1308 | -6.52 pt |
+
+### Unconditional 1D Flow Matching & 2-Rectified Flow (3-Seed $N{=}256$, Table 5 & Table 6)
+
+| Representation / Sampler | $N_{\mathrm{tr}}$ | Steps | Lat. ms | E2E ms | 1-NNA ($\to 50\%$) | COV ($\uparrow$) | MMD$\times 10^3$ | 1-Comp ($\uparrow$) | Near-Copy (Table 6) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `GlobalDense-7441` $\to$ VAE | 1,024 | 30k | 21.08 | 115.98 | 59.31 $\pm$ 4.52% | 50.91 $\pm$ 0.18% | 2.559 $\pm$ 0.024 | 80.99 $\pm$ 0.37% | 82.0% ($d_{\mathrm{tr1024}}{=}0.786$) |
+| 2-Stage VAE ($D_F, p{=}1.00$) | 5,422 | 25k | 21.25 | 191.87 | 63.41 $\pm$ 1.85% | 45.57 $\pm$ 1.02% | 2.961 $\pm$ 0.089 | 54.95 $\pm$ 3.70% | — |
+| 2-Stage VAE ($D_F, p{=}0.50$) | 5,422 | 50k | 21.48 | 189.49 | 59.24 $\pm$ 1.13% | 47.01 $\pm$ 2.08% | 2.397 $\pm$ 0.026 | 80.47 $\pm$ 1.77% | **55.5%** ($d_{\mathrm{tr1024}}{=}1.607$) |
+| **2-Stage VAE ($D_F, p{=}0.00$)** | 5,422 | 50k | 22.51 | 193.96 | **54.69 $\pm$ 1.37%** | **50.91 $\pm$ 2.39%** | **2.374 $\pm$ 0.026** | 82.55 $\pm$ 2.26% | 81.6% ($d_{\mathrm{tr1024}}{=}1.756$) |
+| **`Direct-WA-512` (Zero VAE)** | 5,422 | 50k | 22.23 | 191.64 | 56.12 $\pm$ 1.86% | 48.31 $\pm$ 1.12% | 2.447 $\pm$ 0.074 | **86.33 $\pm$ 0.84%** | 69.5% ($d_{\mathrm{tr1024}}{=}1.685$) |
+| `Direct-WA-512` RF2 (NFE=2) | 5,422 | 15k | **0.73** | 167.00 | 62.57 $\pm$ 2.25% | 43.10 $\pm$ 2.12% | 2.516 $\pm$ 0.067 | 89.59 $\pm$ 3.50% | — |
+| **`Direct-WA-512` RF2 (NFE=4)** | 5,422 | 15k | **1.48** | 167.82 | 61.39 $\pm$ 1.70% | 42.97 $\pm$ 1.39% | 2.509 $\pm$ 0.070 | **89.97 $\pm$ 1.58%** | — |
+
+### Measured VRAM Profile (Table 1)
+- Individual core stages: **$\le 2.70$ GB** (`Phase 1`: 1.76 GB, `Phase 2 B=16`: 0.71 GB / `B=64`: 2.70 GB, `Stage 2 Skip VAE`: 1.36 GB, `H=384 1D DiT`: 1.08–1.60 GB).
+- Multi-arm evaluation scripts: 2.88–2.92 GB; wide `H=512` DiT teacher: 3.58 GB max; auxiliary 2D CIFAR-10 conceptual testbed: 4.47 GB.
+- Narrowband $32^3{\to}128^3$ Marching Cubes inference: **0.47 GB**, **133.9 ms/shape** (L4 BF16).
 
 ---
 
 ## Installation
 
-Requires Python 3.10+ and PyTorch.
-
 ```bash
 git clone https://github.com/Floris-janssen/CFSD.git
 cd CFSD
-pip install -e .
+python -m pip install -e .
 ```
 
-For optional text-conditioning utilities (`open-clip-torch`, `transformers`, `sentencepiece`, `huggingface-hub`, `pyarrow`):
+## Reproducing the TMLR Paper
+
+All hyperparameters are documented in [`configs/tmlr_uncond.yaml`](configs/tmlr_uncond.yaml).
 
 ```bash
-pip install -e ".[text]"
+# 1. Prepare EPFL-IVRL/ShapeNetSDF Chairs (5,422 train / 677 val shards)
+python -m cfsd.rebuttal.prepare_hf_dataset --category chair --out_dir /path/to/data
+
+# 2. TMLR-1: Phase 1/2 (WA-1792 & Direct-WA-512), zero-VAE SVD gamma sweep,
+#    unconditional 512-D Skip KL-VAE ablations, and GlobalDense-7441 baseline (all 677 val)
+python -m cfsd.tmlr.tmlr1_full64_rep_and_vae --data_dir /path/to/data --out_dir /path/to/work
+
+# 3. TMLR-1B: Matched N_tr=1,024 control for WA-1792 vs. GlobalDense-7441
+python -m cfsd.tmlr.tmlr1b_matched_n1024_control --data_dir /path/to/data --work_dir /path/to/work
+
+# 4. TMLR-2: Unconditional 12-layer 1D Flow Matching DiTs, Reflow-2, and zero-shot editing
+python -m cfsd.tmlr.tmlr2_full64_dit_reflow_edit --data_dir /path/to/data --work_dir /path/to/work
+
+# 5. Rev2 Gap Closers: GlobalDense memorization audit, step/data-matched 50k runs,
+#    Direct-WA-512 Reflow-2, and matched 1,792-D -> 512-D SVD baseline comparison
+python -m cfsd.tmlr.tmlr_rev2_close_gaps --data_dir /path/to/data --work_dir /path/to/work --stage all
+
+# 6. Regenerate figures and compile PDF (requires local exported PLY meshes + MiKTeX/TeX Live)
+python paper_tmlr/render_rev2_stage1_figs.py
+python paper_tmlr/render_rev2_all_figs.py
+cd paper_tmlr && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```
 
-### Verify Installation (CPU Smoke Tests)
-
-```bash
-python -m pytest -q tests/test_smoke_cpu.py
-```
-
-This verifies QR basis orthonormality, exact numerical parity between `LocalizedCanonicalINR_V4` and `FastLocalizedINR_V4`, VAE/DiT/sampler forward shapes, and the solid-triangle mesh renderer.
+Every metric reported in the manuscript traces directly to the raw JSON logs under [`run_logs/`](run_logs/):
+- `LATEST_TMLR1_full5422_rep_and_vae.json`
+- `LATEST_TMLR1B_matched_n1024_control.json`
+- `LATEST_TMLR2_full5422_dit_reflow_edit.json`
+- `LATEST_TMLR_REV2_stage1_gd_fig1_fig8.json`
+- `LATEST_TMLR_REV2_stage2_matched_budgets.json`
+- `LATEST_TMLR_REV2_stage3_table3_svd512.json`
+- `LATEST_KT1_cifar10_2d_killtest.json`, `LATEST_KT2_3d_conceptual_and_vram.json`
 
 ---
 
-## Reproducing the Pipeline
-
-CFSD v4 is organized into five sequential, contract-gated stages (`cfsd/gates/`). Each stage writes its metrics to `<drive_root>/cfsd_shapenetsdf_v4/benchmarks/*.json`, shaded mesh galleries to `figures/*.png`, and logs completion status in `v4_registry.json`. Downstream stages verify that the preceding gate passed before starting.
-
-### Expected Data Layout
-
-Pass `--drive_root <DATA_ROOT>` pointing to a directory containing cached `EPFL-IVRL/ShapeNetSDF` shards and Cap3D text embeddings:
+## Repository Structure
 
 ```text
-<DATA_ROOT>/
-├── cfsd_shapenetsdf_v2_full/
-│   ├── data_cache/{dataset_index.json, train/shard_*.pt, val/shard_*.pt}
-│   ├── text_embeddings/cfsd_v2_captions_and_tags.json
-│   └── v21_autonomous/text_v21/cfsd_v21_clean_text_72t.pt
-└── cfsd_shapenetsdf_v4/                 # Created automatically during execution
+CFSD/
+├── cfsd/
+│   ├── models/        # Localized INR (weight atoms), SVDSkipFisherKLVAE, 1D DiT
+│   ├── trainers/      # Phase 1 frame, Phase 2 MAP + FP32 Rademacher GN, Stage 2 VAE
+│   ├── tmlr/          # Unconditional TMLR experiment suite & unit-cube metrics
+│   ├── rebuttal/      # Dataset prep, narrowband Marching Cubes, latency profiling
+│   ├── option_a/      # 2D CIFAR-10 & 3D conceptual baseline scripts + JSON logger
+│   └── gates/         # Archived legacy v4 gate scripts
+├── configs/
+│   ├── tmlr_uncond.yaml   # Final unconditional TMLR hyperparameters
+│   └── v4_default.yaml    # Archived legacy v4 config
+├── paper_tmlr/        # Final unconditional TMLR LaTeX source, figures, main.pdf
+├── run_logs/          # Raw JSON metrics & execution logs for every reported table
+├── progress_tracking/ # Experiment status dashboard
+├── tests/             # Unit tests
+├── LICENSE            # MIT License
+└── pyproject.toml
 ```
-
-### Running Each Stage
-
-```bash
-# Gate 0: Shaded triangle-mesh visual yardstick (optional, audits prior v3 checkpoints if present)
-python -m cfsd.gates.gate0_render_audit --drive_root <DATA_ROOT>
-
-# Gate 1: Phase 1 localized anchor base frame pilot (~5 min on T4)
-python -m cfsd.gates.gate1_base_contract --drive_root <DATA_ROOT>
-
-# Gate 2: ~600-shape Phase 2 pilot & zero-VAE 512-D Fisher-SVD projection floor (~10–15 min)
-python -m cfsd.gates.gate2_pilot --drive_root <DATA_ROOT>
-
-# Gate 3: Full Phase 1 + Phase 2 refit (shard-resumable) -> Stage 3 512-D Spectral VAE (~80 min)
-python -m cfsd.gates.gate3_vae_contract --drive_root <DATA_ROOT>
-
-# Gate 4: Stage 4A Uncond -> Stage 4B Warm Dual DiT -> 3-Seed N=256, Reflow-2, Editing, Hero-48 & 4-Arm Gauge
-python -m cfsd.gates.gate4_dit_suite --drive_root <DATA_ROOT>
-
-# Gate 5: Zero-tuning multi-category generalization proof (Airplanes + Tables)
-python -m cfsd.gates.gate5_multicategory --drive_root <DATA_ROOT> --categories airplane table
-```
-
-You can also run the same stages on a Google Colab GPU using [notebooks/colab_runner.ipynb](notebooks/colab_runner.ipynb).
 
 ---
 
-## Stage Contracts & Target Benchmarks
+## Citation
 
-| Stage | Verification Criteria (`configs/v4_default.yaml`) |
-| :--- | :--- |
-| **Gate 1 (Base Frame)** | `max(w_base_fro) <= 13.0`, `+15%` code-noise `1-Comp >= 70%`, spatial locality leak ratio `<= 0.12`, linear midpoint `EikMAE <= 0.24` |
-| **Gate 2 (Pilot Cores)** | Unseen `F@1% >= 85%`, zero-VAE `512-D` Fisher-SVD unseen `F@1% >= 70%` & `ValVar >= 72%`, archetype cosine gap `>= +0.10` |
-| **Gate 3 (Spectral VAE)** | Unseen 16-shape `F@1% >= 75%`, `Val IoU >= 80%`, `+15%` noisy-latent `1-Comp >= 65%` |
-| **Gate 4 (Spectral DiT)** | 3D distributional evaluation (`1-NNA`, `COV`, `MMD`, `JSD_28`, `1-Comp`, `EikMAE`) across `pure_vc`, `autoguidance`, and `interval_apg` |
+```bibtex
+@article{janssen2026cfsd,
+  title   = {Resolving Compression Collapse in Spatially-Localized Weight-Space 3D Signed Distance Functions},
+  author  = {Janssen, Floris},
+  year    = {2026},
+  url     = {https://github.com/Floris-janssen/CFSD}
+}
+```
 
-### Verified Results vs. Earlier Iterations (`ShapeNetSDF` Chairs)
+## License
 
-| Metric | v1 | v2.0 ($D=384$) | v3 ($D=256$ Global) | **v4 Verified (`1,792-D` Weight Atoms)** |
-| :--- | :---: | :---: | :---: | :---: |
-| Phase 2 Unseen `F@1%` / `uCD2` | ~80% / `3.0e-4` | 85.9% / `1.78e-4` | 89.9% / `0.99e-4` | **90.38% / `1.25e-4`** (`N=170`, `4.2×` fewer dims) |
-| Phase 2 `512-D` Unseen SVD Var | 64.8% | 58.6% | 51.3% | **79.37%** (`90.43%` full train) |
-| Zero-VAE `512-D` SVD Unseen `F@1%` | — | — | — | **80.78%** (`Eik = 0.123`) |
-| Stage 3 Unseen `F@1%` / `Val IoU` | 65.0% / 85% | 54.1% / 66.9% | 50.7% / 63.6% | **85.59% / 87.82%** (`+34.9 pts` vs. v3!) |
-| Phase 4 $N=256$ `1-NNA` ($128^3$, 3-seed) | 59.4% | 64.2% | 61.5% | **56.70% ± 1.06%** (`JSD_28 = 0.0158`) |
-| Phase 4 Reflow-2 `NFE=2` / `NFE=4` (`N=128`) | — | — | — | **51.17% / 51.95% `1-NNA`**, **61.7% / 63.3% `1-Comp`** (`2.22 / 4.90 ms/chair`) |
-| 4-Arm Gauge Proof: `SDF L1` / `MidEik` | — | — | — | **CFSD `0.00468 / 0.171`** vs. mLoRA-Asym `0.00976 / 0.485`, LoRA `0.00918 / 0.565` |
-| Zero-Tuning Airplanes / Tables `P2 F@1%` (`1-Comp`) | — | — | — | **91.78% (`87.5%`)** / **81.00% (`81.2%`)** |
-
-All 5 core linear-algebraic and compression theorems (Frobenius isometry, exact convexity vs. bilinear LoRA cross-terms, anchor spatial leakage, Fisher-Riemannian SVD optimality, and Lipschitz/APG bounds) are machine-checked in Lean 4 under `formal/` (`lake build`, zero `sorry`s). Full run-by-run history and ablations are logged in [docs/EXPERIMENT_AND_FAILURE_LEDGER.md](docs/EXPERIMENT_AND_FAILURE_LEDGER.md).
+Released under the [MIT License](LICENSE).
 
 ---
 
-## Key References
-
-- **HyperDiffusion** — Erkoç et al., *ICCV 2023*
-- **Weight Space Representation Learning via Neural Field Adaptation (`mLoRA-Asym`, `ShapeNetSDF`)** — Yang, Salzmann, & Süsstrunk, *CVPR 2026*
-- **Spatial Functa** — Bauer et al., *ICML 2023*
-- **VA-VAE (Reconstruction vs. Generation in Latent Diffusion)** — Yao, Yang, & Wang, *CVPR 2025*
-- **Rectified Flow** — Liu, Gong, & Liu, *ICLR 2023*
-- **Autoguidance** — Karras et al., *NeurIPS 2024*
-- **Limited-Interval Guidance** — Kynkäänniemi et al., *NeurIPS 2024*
-- **Adaptive Projected Guidance (APG)** — Sadat, Hilliges, & Weber, *ICLR 2025*
+*Legacy note:* An earlier exploratory conditional prototype (archived `paper/` and `cfsd/gates/`, with `configs/v4_default.yaml`) is retained in the repository history for completeness; the finalized, peer-review-ready unconditional study lives in [`paper_tmlr/`](paper_tmlr/) and [`cfsd/tmlr/`](cfsd/tmlr/).

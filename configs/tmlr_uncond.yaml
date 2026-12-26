@@ -1,0 +1,133 @@
+# Finalized Unconditional TMLR Hyperparameters
+# Paper: "Resolving Compression Collapse in Spatially-Localized Weight-Space 3D Signed Distance Functions"
+# Locked evaluation scale: unit_cube_[-0.5,0.5], 128^3 narrowband Marching Cubes, symmetric 16k F@1%
+
+dataset:
+  repo_id: "EPFL-IVRL/ShapeNetSDF"
+  category: "chair"
+  n_train: 5422          # 43 shards
+  n_val: 677             # 6 shards (all unseen)
+  coord_domain_inr: [-1.0, 1.0]
+  coord_scale_eval: "unit_cube_[-0.5,0.5]"
+  eval_val_slice_gen: [16, 272]  # N=256 fixed reference for 3-seed generative metrics
+
+phase1_wa1792:
+  core_mode: "weight_atoms"
+  hidden_dim: 384
+  num_hidden: 3          # non-residual SiLU
+  r_in: 32
+  r_global: 40
+  num_anchors: 8         # 3D k-means sorted by (y, x, z), sigma in [0.22, 0.46]
+  r_local: 20
+  k_global: 512
+  k_local: 160           # total code_dim = 512 + 8*160 = 1792
+  omega_global: [2.0, 5.5]
+  omega_local: [5.0, 11.5]
+  r_prior: 0.45
+  input_gain: 0.20
+  output_gain: 0.10
+  train_subset: 1024
+  steps: 12000
+  batch_size: 32
+  lr_base: 1.5e-3
+  lr_frames: 5.0e-3
+  lr_codes: 1.0e-2
+  wbase_wd: 0.10
+  anchor_lr: 2.0e-4
+  anchor_sigma_bounds: [0.22, 0.46]
+
+phase1_direct_wa512:
+  core_mode: "weight_atoms"
+  hidden_dim: 384
+  num_hidden: 3
+  r_in: 32
+  r_global: 40
+  num_anchors: 8
+  r_local: 20
+  k_global: 160
+  k_local: 44            # total code_dim = 160 + 8*44 = 512
+  omega_global: [2.0, 5.5]
+  omega_local: [5.0, 11.5]
+  r_prior: 0.45
+  train_subset: 1024
+  steps: 10000
+  batch_size: 32
+
+phase2_map_fit:
+  train_steps: 1200
+  val_steps: 1600
+  batch_chairs: 128
+  lr: 2.5e-2
+  zero_weight: 5.2
+  asym_weight: 3.6
+  flip_weight: 2.1
+  eik_weight: 0.44
+  eik_tet_eps: 4.0e-3
+  eik_near_pts: 96
+  eik_off_pts: 64
+  reg_weight: 2.1e-2
+  fisher_probes: 6       # GlobalDense-7441 baseline used 4
+  fisher_pts: 512
+  fisher_accum_dtype: "float32"
+  fisher_temper_gamma: 0.50
+  fisher_clip: [0.2, 10.0]
+
+stage2_skip_kl_vae:
+  latent_dim: 512
+  latent_tokens: 16
+  latent_ch: 32
+  hidden_dim: 768
+  whiten_p_sweep: [0.00, 0.50, 1.00]
+  epochs: 75
+  batch_size: 64
+  beta_kl: 1.0e-4
+  in_noise: 0.02
+  asym_w: 0.20
+  lr_lin: 1.2e-4
+  lr_res: 4.0e-4
+  use_3d_distill: true
+  early_stop_min_epoch: 45
+  early_stop_stall_iou_pct: 0.05
+  early_stop_patience_evals: 2
+
+stage3_dit_and_reflow2:
+  n_tokens: 16
+  tok_dim: 32
+  dim: 384               # wide teacher: 512
+  depth: 12
+  heads: 6               # wide teacher: 8
+  qk_norm: false         # standard nn.MultiheadAttention
+  latent_scaling: "svd_rotated_global_rms"
+  logit_normal_scale: 0.8
+  std_weight_gamma: 0.35
+  std_weight_clip: [0.5, 3.0]
+  loss_type: "smooth_l1"
+  smooth_l1_beta: 1.5
+  batch_size: 128
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  steps_base: 50000      # p=1.00 collapsed at 25k; wide H=512 ran 60k
+  ema_decay_warmup: 0.995
+  ema_warmup_steps: 2000
+  ema_decay: 0.999
+  heun_steps: 30         # 59 NFE
+  reflow2:
+    n_pairs: 16384
+    steps: 15000
+    ema_decay: 0.997
+    pseudo_huber_c: 0.05
+    nfe_eval: [2, 4, 8, 16]
+  direct_wa512_dit_whiten_p: 0.50
+  direct_wa512_fisher_broadcast_from_first_1024: true
+
+evaluation:
+  mc_res: 128
+  mc_coarse_res: 32
+  f1_surface_pts_sym: 16384
+  f1_threshold_unit_cube: 0.01
+  jsd_grid: 28
+  jsd_log: "natural_ln"
+  jsd_smooth_eps: 1.0e-9
+  gen_seeds: [101, 202, 303]
+  gen_n_per_seed: 256
+  std_ddof: 0

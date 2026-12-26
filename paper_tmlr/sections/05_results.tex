@@ -11,7 +11,7 @@
 
 \begin{table*}[t]
 \centering
-\caption{\textbf{Full Unseen 677-Chair Reconstruction, 512-D Compression, and $+15\%$ Noise Robustness (\texttt{unit\_cube\_[-0.5,0.5]}, $128^3$ NB MC, sym.\ 16k F@1\%).} Every model is evaluated on all $N{=}677$ unseen validation chairs. Peak VRAM for all stages is $\le 1.76$\,GB on T4. Includes matched $N_{\mathrm{tr}}{=}1{,}024$ control rows for \textsc{WA-1792} vs.\ \texttt{GlobalDense-7441}.}
+\caption{\textbf{Full Unseen 677-Chair Reconstruction, 512-D Compression, and $+15\%$ Noise Robustness (\texttt{unit\_cube\_[-0.5,0.5]}, $128^3$ NB MC, sym.\ 16k F@1\%).} Every model is evaluated on all $N{=}677$ unseen validation chairs. Peak VRAM for all TMLR-1 VAE/evaluation runs is $\le 1.76$\,GB on T4. Includes matched $N_{\mathrm{tr}}{=}1{,}024$ control rows for \textsc{WA-1792} vs.\ \texttt{GlobalDense-7441}. \textsc{Direct-WA-512} uses 1,024-chair Phase~1 pretraining and $N_{\mathrm{tr}}{=}2{,}048$ Phase~2 fit here (scaled to $5{,}422$ in \cref{tab:dit_gen}).}
 \label{tab:recon_main}
 \scriptsize
 \setlength{\tabcolsep}{3.3pt}
@@ -102,20 +102,20 @@ Pretrained \texttt{mLoRA-Asym} (1,792-D)~\cite{yang2026wsr} & 89.13 $\pm$ 7.75\%
 \rowcolor{rowtint}
 \textbf{Weight-Atoms \textsc{WA-1792} (Ours)} & \textbf{90.16 $\pm$ 6.94\%} & \textbf{1.18} & \textbf{79.60\%} & 65.62\% & 0.1852 & \textbf{0.000} \\
 \midrule
-\multicolumn{7}{@{}l@{}}{\textbf{(c) Matched 1,792-D $\to$ 512-D SVD Compression Test (\texttt{test[0:64]}, $N_{\mathrm{tr}}{=}1{,}024$, 1,200 P2 steps, sym.\ 16k F@1\%, T4)}} \\
+\multicolumn{7}{@{}l@{}}{\textbf{(c) Matched 1,792-D $\to$ 512-D SVD Compression (\texttt{test[0:64]}, $N_{\mathrm{tr}}{=}1{,}024$, 1,200 P2 steps, T4 FP16; \texttt{mLoRA} SVD on raw $(A,B)$)}} \\
 \midrule
-\textbf{Method (Same Anchors, $\omega\!\le\!11.5$)} & \textbf{P2 1,792-D F@1\%} & \textbf{Unwt 512-D F@1\%} & \textbf{Unwt TestVar (Gap)} & \textbf{GN 512-D F@1\% ($\uparrow$)} & \textbf{GN uCD$_2$/IoU} & \textbf{GN TestVar (Drop)} \\
+\textbf{Method (Same Anchors, $\omega\!\le\!11.5$)} & \textbf{P2 1,792-D F@1\%} & \textbf{Unwt 512-D F@1\%} & \textbf{GN 512-D F@1\% ($\pm$SE)} & \textbf{GN uCD$_2$/IoU} & \textbf{GN 1C / Eik} & \textbf{GN TestVar / Drop} \\
 \midrule
-Pretrained \texttt{mLoRA-Asym} (1,792-D)~\cite{yang2026wsr} & 87.41\% & 58.41\% & 59.73\% (31.7\,pt) & 67.51\% & 5.79 / 57.18\% & 69.46\% (\textbf{$-19.90$\,pt}) \\
-Feature Concatenation (1,792-D) & 86.37\% & \textbf{77.63\%} & \textbf{82.00\%} (14.7\,pt) & 80.50\% & 2.61 / 68.39\% & \textbf{83.74\%} ($-5.87$\,pt) \\
+Pretrained \texttt{mLoRA-Asym} (1,792-D)~\cite{yang2026wsr} & 87.41\% & 58.41\% & 67.51\% ($\pm$1.92) & 5.79 / 57.18\% & 71.88\% / 0.1619 & 69.46\% / \textbf{$-19.90$\,pt} \\
+Feature Concatenation (1,792-D) & 86.37\% & \textbf{77.63\%} & 80.50\% ($\pm$1.60) & 2.61 / 68.39\% & \textbf{81.25\% / 0.1216} & \textbf{83.74\%} / $-5.87$\,pt \\
 \rowcolor{rowtint}
-\textbf{Weight-Atoms \textsc{WA-1792} (Ours)} & \textbf{89.69\%} & 71.30\% & 73.25\% (21.7\,pt) & \textbf{83.17\%} & \textbf{2.21 / 68.82\%} & 82.96\% ($-6.52$\,pt) \\
+\textbf{Weight-Atoms \textsc{WA-1792} (Ours)} & \textbf{89.69\%} & 71.30\% & \textbf{83.17\% ($\pm$1.33)} & \textbf{2.21 / 68.82\%} & 71.88\% / 0.1308 & 82.96\% / $-6.52$\,pt \\
 \bottomrule
 \end{tabular}%
 }
 \end{table*}
 
-In \textbf{2D CIFAR-10}, \textsc{WA-1024} beats both feature concatenation (+1.56\,dB test PSNR) and pretrained bilinear \texttt{mLoRA-Asym} (+2.99\,dB PSNR, $1.57{\times}$ lower midpoint L1), though linear probes favor feature concatenation (50.18\% vs.\ 46.28\%), indicating that weight-atom coordinates are nonlinearly entangled for linear classification. A 2D Gauss-Newton SVD check mirrors the 3D finding at milder scale ($27.347$\,dB at $\gamma{=}0.5$ vs.\ $26.883$\,dB unweighted, $+0.464$\,dB). In \textbf{3D Chairs} (\texttt{test[0:64]}), uncompressed \textsc{WA-1792} surpasses matched-capacity feature concatenation (+2.87\,pts F@1\%, $-32\%$ $\mathrm{uCD}_2$) and matched pretrained bilinear \texttt{mLoRA-Asym} (+1.03\,pts F@1\%, $-13\%$ $\mathrm{uCD}_2$, $0.000$ vs.\ $0.643$ weight-space midpoint defect, and $1.17{\times}$ lower midpoint Eikonal error). \textbf{Crucially, panel (c) isolates compression collapse independent of anchors and frequency capping:} even with \emph{identical} $M{=}8$ Gaussian anchors, $\omega \le 11.5$, and 1,024-chair pretraining, projecting pretrained bilinear \texttt{mLoRA-Asym} into 512-D SVD collapses F@1\% by \textbf{$-19.90$\,pts} (87.41\% $\to$ 67.51\% GN-weighted; $-29.00$\,pts unweighted, $\mathrm{uCD}_2$ tripling $1.68 \to 5.79$), whereas linear orthonormal \textsc{WA-1792} retains \textbf{83.17\%} F@1\% ($-6.52$\,pts, $\mathrm{uCD}_2{=}2.21$, +15.66\,pts over \texttt{mLoRA-Asym} and +2.67\,pts over \texttt{FeatConcat}). Note honestly that under \emph{unweighted} $D_F{=}I$ SVD, \texttt{FeatConcat} exceeds \textsc{WA-1792} (77.63\% vs.\ 71.30\%), showing that linear weight atoms and Gauss-Newton sensitivity scaling ($+11.87$\,pts on \textsc{WA-1792} vs.\ $+2.87$\,pts on \texttt{FeatConcat}) act synergistically.
+In \textbf{2D CIFAR-10}, \textsc{WA-1024} beats both feature concatenation (+1.56\,dB test PSNR) and pretrained bilinear \texttt{mLoRA-Asym} (+2.99\,dB PSNR, $1.57{\times}$ lower midpoint L1), though linear probes favor feature concatenation (50.18\% vs.\ 46.28\%), indicating that weight-atom coordinates are nonlinearly entangled for linear classification. A 2D Gauss-Newton SVD check mirrors the 3D finding at milder scale ($27.347$\,dB at $\gamma{=}0.5$ vs.\ $26.883$\,dB unweighted, $+0.464$\,dB). In \textbf{3D Chairs} (\texttt{test[0:64]}), uncompressed \textsc{WA-1792} surpasses matched-capacity feature concatenation (+2.87\,pts F@1\%, $-32\%$ $\mathrm{uCD}_2$) and matched pretrained bilinear \texttt{mLoRA-Asym} (+1.03\,pts F@1\%, $-13\%$ $\mathrm{uCD}_2$, $0.000$ vs.\ $0.643$ weight-space midpoint defect, and $1.17{\times}$ lower midpoint Eikonal error). \textbf{Crucially, panel (c) isolates compression collapse independent of anchors and frequency capping:} even with \emph{identical} $M{=}8$ Gaussian anchors, $\omega \le 11.5$, and 1,024-chair pretraining, projecting pretrained bilinear \texttt{mLoRA-Asym} (in its raw concatenated $(A,B)$ parameter space; linearized $AB^\top$ SVD is left for future work) into 512-D SVD collapses F@1\% by \textbf{$-19.90$\,pts} (87.41\% $\to$ 67.51\% GN-weighted; $-29.00$\,pts unweighted, $\mathrm{uCD}_2$ increasing $3.44{\times}$ from $1.68 \to 5.79$), whereas linear orthonormal \textsc{WA-1792} retains \textbf{83.17\%} F@1\% ($-6.52$\,pts, $\mathrm{uCD}_2{=}2.21$, +15.66\,pts over \texttt{mLoRA-Asym} and +2.67\,pts over \texttt{FeatConcat}). Note honestly that \texttt{FeatConcat-1792} leads under \emph{unweighted} $D_F{=}I$ SVD (77.63\% vs.\ 71.30\% F@1\%; TestVar 82.00\% vs.\ 73.25\%) and on GN 1-Comp (81.25\% vs.\ 71.88\%), GN EikMAE (0.1216 vs.\ 0.1308), and GN TestVar (83.74\% vs.\ 82.96\%), showing that linear weight atoms and Gauss-Newton sensitivity scaling ($+11.87$\,pts on \textsc{WA-1792} vs.\ $+2.87$\,pts on \texttt{FeatConcat}) act synergistically. Slight 1-Comp shifts between panels (b) and (c) reflect L4 BF16 vs.\ T4 FP16 1,200-step Phase~2 runs.
 
 % ------------------------------------------------------------------------------
 \subsection{Systematic Design-Space Ablations and Negative Results}
@@ -186,29 +186,29 @@ Key negative findings: (a)~pure diagonal modulation (\texttt{svd\_diag}, analogo
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lccccccccccc@{}}
 \toprule
-\textbf{Representation / Sampler} & $N_{\mathrm{tr}}$ & \textbf{Steps} & \textbf{Loss} & \textbf{Lat.\ ms} & \textbf{E2E ms} & \textbf{1-NNA} ($\to 50\%$) & \textbf{COV} ($\uparrow$) & \textbf{MMD$\times 10^3$} ($\downarrow$) & \textbf{JSD$_{28}$} ($\downarrow$) & \textbf{1-Comp} ($\uparrow$) & \textbf{EikMAE} ($\downarrow$) \\
+\textbf{Representation / Sampler} & $N_{\mathrm{tr}}$ & \textbf{Steps} & \textbf{Loss} & \textbf{Lat.\ ms} & \textbf{E2E ms} & \textbf{1-NNA} ($\to 50\%$) & \textbf{COV} ($\uparrow$) & \textbf{MMD$\times 10^3$} ($\downarrow$) & \textbf{JSD$_{28}\times 10^2$} ($\downarrow$) & \textbf{1-Comp} ($\uparrow$) & \textbf{EikMAE} ($\downarrow$) \\
 \midrule
-Global Dense (7,441-D $\to$ 512-D VAE)$^\ddagger$ & 1,024 & 30k & 0.0415 & 21.08 & 115.98 & 59.31 $\pm$ 4.52\% & 50.91 $\pm$ 0.18\% & 2.559 $\pm$ 0.024 & 0.01576 & 80.99 $\pm$ 0.37\% & 0.1109 \\
-2-Stage VAE ($D_F{=}I$, $p{=}0.50$) & 5,422 & 40k & 0.1900 & 21.29 & 184.69 & 60.94 $\pm$ 1.78\% & 44.01 $\pm$ 1.44\% & 2.384 $\pm$ 0.036 & 0.01736 & 82.55 $\pm$ 5.15\% & 0.1198 \\
-2-Stage VAE ($D_F$, $p{=}1.00$, full whiten) & 5,422 & 25k & 0.3717 & 21.25 & 191.87 & 63.41 $\pm$ 1.85\% & 45.57 $\pm$ 1.02\% & 2.961 $\pm$ 0.089 & 0.02239 & 54.95 $\pm$ 3.70\% & 0.2012 \\
-2-Stage VAE ($D_F$, $p{=}0.50$, semi-whiten) & 5,422 & 50k & 0.1160 & 21.48 & 189.49 & 59.24 $\pm$ 1.13\% & 47.01 $\pm$ 2.08\% & 2.397 $\pm$ 0.026 & 0.01676 & 80.47 $\pm$ 1.77\% & 0.1206 \\
-2-Stage VAE ($D_F$, $p{=}0.00$, unwhitened) & 5,422 & 25k & 0.0990 & 21.19 & 185.71 & 55.14 $\pm$ 1.12\% & 50.39 $\pm$ 1.27\% & \textbf{2.359 $\pm$ 0.020} & 0.01656 & 76.95 $\pm$ 3.31\% & 0.1250 \\
+Global Dense (7,441-D $\to$ 512-D VAE)$^\ddagger$ & 1,024 & 30k & 0.0415 & 21.08 & 115.98 & 59.31 $\pm$ 4.52\% & 50.91 $\pm$ 0.18\% & 2.559 $\pm$ 0.024 & 1.576 $\pm$ 0.007 & 80.99 $\pm$ 0.37\% & 0.1109 $\pm$ 0.0093 \\
+2-Stage VAE ($D_F{=}I$, $p{=}0.50$) & 5,422 & 40k & 0.1900 & 21.29 & 184.69 & 60.94 $\pm$ 1.78\% & 44.01 $\pm$ 1.44\% & 2.384 $\pm$ 0.036 & 1.736 $\pm$ 0.044 & 82.55 $\pm$ 5.15\% & 0.1198 $\pm$ 0.0071 \\
+2-Stage VAE ($D_F$, $p{=}1.00$, full whiten) & 5,422 & 25k & 0.3717 & 21.25 & 191.87 & 63.41 $\pm$ 1.85\% & 45.57 $\pm$ 1.02\% & 2.961 $\pm$ 0.089 & 2.239 $\pm$ 0.312 & 54.95 $\pm$ 3.70\% & 0.2012 $\pm$ 0.0087 \\
+2-Stage VAE ($D_F$, $p{=}0.50$, semi-whiten) & 5,422 & 50k & 0.1160 & 21.48 & 189.49 & 59.24 $\pm$ 1.13\% & 47.01 $\pm$ 2.08\% & 2.397 $\pm$ 0.026 & 1.676 $\pm$ 0.065 & 80.47 $\pm$ 1.77\% & 0.1206 $\pm$ 0.0040 \\
+2-Stage VAE ($D_F$, $p{=}0.00$, unwhitened) & 5,422 & 25k & 0.0990 & 21.19 & 185.71 & 55.14 $\pm$ 1.12\% & 50.39 $\pm$ 1.27\% & \textbf{2.359 $\pm$ 0.020} & 1.656 $\pm$ 0.020 & 76.95 $\pm$ 3.31\% & 0.1250 $\pm$ 0.0042 \\
 \rowcolor{rowtint}
-\textbf{2-Stage VAE ($D_F$, $p{=}0.00$, 50k matched)} & \textbf{5,422} & \textbf{50k} & 0.0420 & 22.51 & 193.96 & \textbf{54.69 $\pm$ 1.37\%} & \textbf{50.91 $\pm$ 2.39\%} & 2.374 $\pm$ 0.026 & 0.01653 & 82.55 $\pm$ 2.26\% & 0.1244 \\
-\textsc{Direct-WA-512} (Zero VAE, pilot) & 2,048 & 50k & \textbf{0.0353} & 21.26 & 183.47 & 57.94 $\pm$ 0.72\% & 48.18 $\pm$ 1.29\% & 2.473 $\pm$ 0.010 & \textbf{0.01501} & \textbf{91.02 $\pm$ 1.69\%} & 0.1170 \\
+\textbf{2-Stage VAE ($D_F$, $p{=}0.00$, 50k matched)} & \textbf{5,422} & \textbf{50k} & 0.0420 & 22.51 & 193.96 & \textbf{54.69 $\pm$ 1.37\%} & \textbf{50.91 $\pm$ 2.39\%} & 2.374 $\pm$ 0.026 & 1.653 $\pm$ 0.024 & 82.55 $\pm$ 2.26\% & 0.1244 $\pm$ 0.0096 \\
+\textsc{Direct-WA-512} (Zero VAE, pilot) & 2,048 & 50k & \textbf{0.0353} & 21.26 & 183.47 & 57.94 $\pm$ 0.72\% & 48.18 $\pm$ 1.29\% & 2.473 $\pm$ 0.010 & \textbf{1.501 $\pm$ 0.064} & \textbf{91.02 $\pm$ 1.69\%} & 0.1170 $\pm$ 0.0103 \\
 \rowcolor{rowtint}
-\textbf{\textsc{Direct-WA-512} (Zero VAE, matched)} & \textbf{5,422} & \textbf{50k} & 0.1139 & 22.23 & 191.64 & 56.12 $\pm$ 1.86\% & 48.31 $\pm$ 1.12\% & 2.447 $\pm$ 0.074 & 0.01658 & 86.33 $\pm$ 0.84\% & 0.1208 \\
+\textbf{\textsc{Direct-WA-512} (Zero VAE, matched)} & \textbf{5,422} & \textbf{50k} & 0.1139 & 22.23 & 191.64 & 56.12 $\pm$ 1.86\% & 48.31 $\pm$ 1.12\% & 2.447 $\pm$ 0.074 & 1.658 $\pm$ 0.093 & 86.33 $\pm$ 0.84\% & 0.1208 $\pm$ 0.0076 \\
 \midrule
-2-Stage VAE ($D_F, p{=}0.50$, $H{=}512$ teacher) & 5,422 & 60k & 0.0794 & 34.11 & 200.01 & 58.27 $\pm$ 0.49\% & 45.44 $\pm$ 1.21\% & 2.439 $\pm$ 0.046 & 0.01652 & 85.42 $\pm$ 0.80\% & 0.1129 \\
-2-Stage Reflow-2 (NFE=4, 16k pairs) & 5,422 & 15k & 0.0663 & 2.28 & \textbf{163.64} & 65.04 $\pm$ 0.42\% & 36.46 $\pm$ 1.12\% & 2.499 $\pm$ 0.030 & 0.03093 & 86.33 $\pm$ 2.92\% & \textbf{0.0989} \\
-2-Stage Reflow-2 (NFE=16, 16k pairs) & 5,422 & 15k & 0.0663 & 9.16 & 169.18 & 64.45 $\pm$ 1.04\% & 39.45 $\pm$ 1.99\% & 2.497 $\pm$ 0.008 & 0.02684 & 88.41 $\pm$ 1.60\% & \textbf{0.0924} \\
+2-Stage VAE ($D_F, p{=}0.50$, $H{=}512$ teacher) & 5,422 & 60k & 0.0794 & 34.11 & 200.01 & 58.27 $\pm$ 0.49\% & 45.44 $\pm$ 1.21\% & 2.439 $\pm$ 0.046 & 1.652 $\pm$ 0.057 & 85.42 $\pm$ 0.80\% & 0.1129 $\pm$ 0.0116 \\
+2-Stage Reflow-2 (NFE=4, 16k pairs) & 5,422 & 15k & 0.0663 & 2.28 & \textbf{163.64} & 65.04 $\pm$ 0.42\% & 36.46 $\pm$ 1.12\% & 2.499 $\pm$ 0.030 & 3.093 $\pm$ 0.371 & 86.33 $\pm$ 2.92\% & \textbf{0.0989 $\pm$ 0.0020} \\
+2-Stage Reflow-2 (NFE=16, 16k pairs) & 5,422 & 15k & 0.0663 & 9.16 & 169.18 & 64.45 $\pm$ 1.04\% & 39.45 $\pm$ 1.99\% & 2.497 $\pm$ 0.009 & 2.684 $\pm$ 0.260 & 88.41 $\pm$ 1.60\% & \textbf{0.0924 $\pm$ 0.0011} \\
 \midrule
 \rowcolor{rowtint}
-\textbf{\textsc{Direct-WA-512} Reflow-2 (NFE=2)} & \textbf{5,422} & 15k & 0.0539 & \textbf{0.73} & 167.00 & 62.57 $\pm$ 2.25\% & 43.10 $\pm$ 2.12\% & 2.516 $\pm$ 0.067 & 0.02365 & 89.59 $\pm$ 3.50\% & 0.1096 \\
+\textbf{\textsc{Direct-WA-512} Reflow-2 (NFE=2)} & \textbf{5,422} & 15k & 0.0539 & \textbf{0.73} & 167.00 & 62.57 $\pm$ 2.25\% & 43.10 $\pm$ 2.12\% & 2.516 $\pm$ 0.067 & 2.365 $\pm$ 0.328 & 89.59 $\pm$ 3.50\% & 0.1096 $\pm$ 0.0095 \\
 \rowcolor{rowtint}
-\textbf{\textsc{Direct-WA-512} Reflow-2 (NFE=4)} & \textbf{5,422} & 15k & 0.0539 & \textbf{1.48} & 167.82 & 61.39 $\pm$ 1.70\% & 42.97 $\pm$ 1.39\% & 2.509 $\pm$ 0.070 & 0.02277 & 89.97 $\pm$ 1.58\% & 0.1077 \\
-\textsc{Direct-WA-512} Reflow-2 (NFE=8) & 5,422 & 15k & 0.0539 & 3.01 & 169.46 & 61.78 $\pm$ 0.79\% & 43.36 $\pm$ 1.46\% & 2.495 $\pm$ 0.072 & 0.02194 & \textbf{91.02 $\pm$ 1.46\%} & 0.1069 \\
-\textsc{Direct-WA-512} Reflow-2 (NFE=16) & 5,422 & 15k & 0.0539 & 6.04 & 172.76 & 61.52 $\pm$ 0.73\% & 42.19 $\pm$ 1.15\% & 2.513 $\pm$ 0.064 & 0.02134 & 89.71 $\pm$ 1.44\% & 0.1083 \\
+\textbf{\textsc{Direct-WA-512} Reflow-2 (NFE=4)} & \textbf{5,422} & 15k & 0.0539 & \textbf{1.48} & 167.82 & 61.39 $\pm$ 1.70\% & 42.97 $\pm$ 1.39\% & 2.509 $\pm$ 0.070 & 2.277 $\pm$ 0.302 & 89.97 $\pm$ 1.58\% & 0.1077 $\pm$ 0.0082 \\
+\textsc{Direct-WA-512} Reflow-2 (NFE=8) & 5,422 & 15k & 0.0539 & 3.01 & 169.46 & 61.78 $\pm$ 0.79\% & 43.36 $\pm$ 1.46\% & 2.495 $\pm$ 0.073 & 2.194 $\pm$ 0.278 & \textbf{91.02 $\pm$ 1.46\%} & 0.1069 $\pm$ 0.0078 \\
+\textsc{Direct-WA-512} Reflow-2 (NFE=16) & 5,422 & 15k & 0.0539 & 6.04 & 172.76 & 61.52 $\pm$ 0.73\% & 42.19 $\pm$ 1.15\% & 2.513 $\pm$ 0.058 & 2.134 $\pm$ 0.218 & 89.71 $\pm$ 1.44\% & 0.1083 $\pm$ 0.0100 \\
 \bottomrule
 \multicolumn{12}{@{}l@{}}{\scriptsize $^\ddagger$Smaller $D{=}256$ MLP lowers MC query time (116\,ms vs.\ 192\,ms for $D{=}384$). Memorization audit (\cref{tab:nn_audit}): 82.0\% near-copies of its 1,024 train chairs and 6/8 first seeds fragmented ($c{=}2\text{--}13$).}
 \end{tabular}%
@@ -217,30 +217,33 @@ Global Dense (7,441-D $\to$ 512-D VAE)$^\ddagger$ & 1,024 & 30k & 0.0415 & 21.08
 
 Four central generative findings emerge from \cref{tab:dit_gen}, \cref{tab:nn_audit}, \cref{fig:whiten_gamma}b, and \cref{fig:reflow2}:
 \begin{itemize}[leftmargin=1.2em, itemsep=1.5pt, topsep=2pt]
-    \item \textbf{Solving the Global Dense Table~\ref{tab:dit_gen} Paradox (Memorization + Fragmentation):} On paper, \texttt{GlobalDense-7441} ($N_{\mathrm{tr}}{=}1{,}024$, loss $0.0415$) appears competitive on COV (50.91\%) and E2E time (116\,ms). Auditing it directly (\cref{tab:nn_audit} and Appendix~\cref{fig:app_gd_nn,fig:app_10v_gd}) reveals two artifacts: (i)~\textbf{memorization}—82.0\% of generated chairs are near-copies ($d_{\mathrm{train}} < 0.5\,\mathrm{median}(d_{\mathrm{val}})$, mean ratio $0.337$, $100\%$ closer to train than val; e.g., egg chair \texttt{s03} copies \texttt{tr\#186} at $\mathrm{CD}{=}0.47{\times}10^{-3}$), alongside $6{\times}$ wider 1-NNA seed variance ($\pm 4.52\%$ vs.\ $\pm 0.72\%$); and (ii)~visual \textbf{fragmentation} on uncurated seeds (\texttt{6/8} broken, $c{=}2\text{--}13$, shattered swivel casters on \texttt{s01}, shredded shell on \texttt{s03}). Its faster E2E time stems solely from evaluating a smaller $D{=}256$ MLP (vs.\ $D{=}384$) during $128^3$ Marching Cubes.
-    \item \textbf{Step-Matched 50k Whitening Proves $p{=}0.00$ Beats $p{=}0.50$ on All 5/5 Metrics:} While $p \in \{0.00, 0.50, 1.00\}$ yields virtually identical VAE reconstruction (85.68\% / 85.71\% / 85.43\% F@1\%), step-matched 25k full whitening ($p{=}1.00$) collapses (loss $0.3717$, 63.41\% 1-NNA, 54.95\% 1-Comp). Eliminating the prior step-budget confound, \textbf{50k $p{=}0.00$} beats \textbf{50k $p{=}0.50$} on every distributional and topological metric: \textbf{54.69\% vs.\ 59.24\% 1-NNA} ($-4.55$\,pts closer to ideal 50\%), \textbf{50.91\% vs.\ 47.01\% COV} (+3.90\,pts), \textbf{2.374 vs.\ 2.397 MMD}, \textbf{0.01653 vs.\ 0.01676 JSD$_{28}$}, and \textbf{82.55\% vs.\ 80.47\% 1-Comp} (+2.08\,pts; +5.60\,pts vs.\ 25k). Note transparently (\cref{tab:nn_audit}) that driving loss from 0.099 to 0.042 over 5,422 shapes also raises near-copy proximity (66.4\% $\to$ 81.6\%), whereas $p{=}0.50$ at 50k stays least memorized (55.5\%).
-    \item \textbf{Data-Matched Zero-VAE \textsc{Direct-WA-512} ($N_{\mathrm{tr}}{=}5{,}422$) Is Simpler and More Watertight:} Scaling \textsc{Direct-WA-512} to all 5,422 chairs (zero VAE, 50k steps) improves 1-NNA from 57.94\% to \textbf{56.12\%}, COV to 48.31\%, and MMD to 2.447 while retaining \textbf{86.33\% 1-Comp} (vs.\ 80.47\% for $p{=}0.50$ and 82.55\% for $p{=}0.00$ 50k) and \emph{lower} training-set proximity than $p{=}0.00$ 50k (69.5\% vs.\ 81.6\% near-copies). A Stage~2 VAE is thus optional: it offers a slightly stronger distributional fit ($p{=}0.00$: 54.69\% 1-NNA, 50.91\% COV) and 1,792-D reconstruction ceiling, whereas \textsc{Direct-WA-512} removes an entire training stage and maximizes watertightness.
-    \item \textbf{Reflow-2 on \textsc{Direct-WA-512} Outperforms 2-Stage Reflow-2:} Distilling 16,384 exact pairs from \textsc{Direct-WA-512} (5,422) via pseudo-Huber loss ($0.0539$) beats 2-Stage VAE Reflow-2 across every metric at 4 NFE: \textbf{1.48 vs.\ 2.28\,ms} latent decode ($15.0{\times}$ faster than 22.2\,ms teacher), \textbf{61.39\% vs.\ 65.04\% 1-NNA}, \textbf{42.97\% vs.\ 36.46\% COV} (+6.51\,pts), \textbf{0.02277 vs.\ 0.03093 JSD$_{28}$}, and \textbf{89.97\% vs.\ 86.33\% 1-Comp} (\textbf{91.02\%} at 8 NFE). Both students remain modestly mode-seeking (COV $-5.3$ to $-9.0$\,pts vs.\ teachers), and $128^3$ MC caps end-to-end speedup at $1.14\text{--}1.22{\times}$.
+    \item \textbf{Solving the Global Dense Table~\ref{tab:dit_gen} Paradox (Memorization + Fragmentation):} On paper, \texttt{GlobalDense-7441} ($N_{\mathrm{tr}}{=}1{,}024$, loss $0.0415$) appears competitive on COV (50.91\%) and E2E time (116\,ms). Auditing it directly (\cref{tab:nn_audit} and Appendix~\cref{fig:app_gd_nn,fig:app_10v_gd}) reveals two artifacts: (i)~\textbf{memorization}—82.0\% of generated chairs are near-copies ($d_{\mathrm{train}} < 0.5\,\mathrm{median}(d_{\mathrm{val}})$, mean ratio $0.337$, $d_{\mathrm{tr1024}}{=}0.786$, $100\%$ closer to train than val; e.g., egg chair \texttt{s03} copies \texttt{tr\#186} at $\mathrm{CD}{=}0.47{\times}10^{-3}$), alongside $6.3{\times}$ wider 1-NNA seed std vs.\ \textsc{Direct-WA-512} at $N_{\mathrm{tr}}{=}2{,}048$ ($\pm 4.52\%$ vs.\ $\pm 0.72\%$; $2.4{\times}$ vs.\ $N_{\mathrm{tr}}{=}5{,}422$); and (ii)~visual \textbf{fragmentation} on uncurated seeds (\texttt{6/8} broken, $c{=}2\text{--}13$, shattered swivel casters on \texttt{s01}, shredded shell on \texttt{s03}). Its faster E2E time stems solely from evaluating a smaller $D{=}256$ MLP (vs.\ $D{=}384$) during $128^3$ Marching Cubes.
+    \item \textbf{Step-Matched 50k Whitening Favors Unwhitened $p{=}0.00$ Over $p{=}0.50$:} While $p \in \{0.00, 0.50, 1.00\}$ yields virtually identical VAE reconstruction (85.68\% / 85.71\% / 85.43\% F@1\%), full whitening ($p{=}1.00$, 25k steps) collapses (loss $0.3717$, 63.41\% 1-NNA, 54.95\% 1-Comp). Eliminating the prior step-budget confound, \textbf{50k $p{=}0.00$} improves all five point-estimate metrics over \textbf{50k $p{=}0.50$}, with clear separation on 1-NNA and COV and $\sim$1\,SD overlap on MMD, JSD$_{28}$, and 1-Comp: \textbf{54.69\% vs.\ 59.24\% 1-NNA}, \textbf{50.91\% vs.\ 47.01\% COV}, \textbf{2.374 vs.\ 2.397 MMD}, \textbf{1.653 vs.\ 1.676 JSD$_{28}{\times}10^2$}, and \textbf{82.55\% vs.\ 80.47\% 1-Comp} (+5.60\,pts vs.\ 25k). Note transparently (\cref{tab:nn_audit}) that driving loss from 0.099 to 0.042 over 5,422 shapes also raises near-copy proximity (66.4\% $\to$ 81.6\%, comparable on its own pool to \texttt{GlobalDense}'s 82.0\%, though without \texttt{GlobalDense}'s fragmentation or low $d_{\mathrm{tr1024}}{=}0.786$), whereas $p{=}0.50$ at 50k stays least memorized (55.5\%).
+    \item \textbf{Data-Matched Zero-VAE \textsc{Direct-WA-512} ($N_{\mathrm{tr}}{=}5{,}422$) Is Simpler and More Watertight:} Scaling \textsc{Direct-WA-512} to all 5,422 chairs (zero VAE, 50k steps) improves 1-NNA from 57.94\% to \textbf{56.12\%}, COV to 48.31\%, and MMD to 2.447 while retaining \textbf{86.33\% 1-Comp} (vs.\ 80.47\% for $p{=}0.50$ and 82.55\% for $p{=}0.00$ 50k) and \emph{lower} training-set proximity than $p{=}0.00$ 50k (69.5\% vs.\ 81.6\% near-copies).
+    \item \textbf{Reflow-2 on \textsc{Direct-WA-512} Outperforms 2-Stage Reflow-2:} Distilling 16,384 exact pairs from \textsc{Direct-WA-512} (5,422) via pseudo-Huber loss ($0.0539$) beats 2-Stage VAE Reflow-2 across every metric at 4 NFE: \textbf{1.48 vs.\ 2.28\,ms} latent decode ($15.0{\times}$ faster than 22.2\,ms teacher), \textbf{61.39\% vs.\ 65.04\% 1-NNA}, \textbf{42.97\% vs.\ 36.46\% COV} (+6.51\,pts), \textbf{2.277 vs.\ 3.093 JSD$_{28}{\times}10^2$}, and \textbf{89.97\% vs.\ 86.33\% 1-Comp} (\textbf{91.02\%} at 8 NFE). Both students remain modestly mode-seeking (COV $-5.3$ to $-9.0$\,pts vs.\ teachers), and $128^3$ MC caps end-to-end speedup at $1.14\text{--}1.22{\times}$.
 \end{itemize}
+
+\paragraph{Practitioner Decision Rule.}
+When choosing between the two weight-atom paradigms on low-VRAM hardware: select \textbf{\textsc{Direct-WA-512} (zero VAE)} to eliminate an entire training stage and maximize single-component watertightness (86.33\% / 89.97\% RF2), $+15\%$ code-noise robustness (+11.80\,pts), and few-step Reflow-2 quality; select the \textbf{two-stage \textsc{WA-1792} $\to$ 512-D VAE ($p{=}0.00$)} when a higher 1,792-D reconstruction ceiling (89.94\% vs.\ 85.29\%) or slightly closer distributional 1-NNA/COV (54.69\% / 50.91\%) is prioritized, monitoring training loss to limit near-copy drift (early stopping near 25k steps or $p{=}0.50$ reduces proximity to 55.5--66.4\%).
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Training-Set Proximity (\texttt{TrainNN}) and Mesh Detail Audit (Seed~101, $N{=}256$, \texttt{unit\_cube\_[-0.5,0.5]}, $10^3{\times}$CD$_2$).} Near-copy $= d_{\mathrm{train}} < 0.5\,\mathrm{median}(d_{\mathrm{val}})$ over each model's own training set ($N_{\mathrm{tr}}{=}1{,}024$--$5{,}422$; larger $N_{\mathrm{tr}}$ mechanically reduces min distance vs.\ $N_{\mathrm{val}}{=}256$).}
+\caption{\textbf{Training-Set Proximity (\texttt{TrainNN}) and Mesh Detail Audit (Seed~101, $N{=}256$, 1,024-pt Chamfer, \texttt{unit\_cube\_[-0.5,0.5]}, $10^3{\times}$CD$_2$).} $d_{\mathrm{tr1024}}$ compares against the exact same 1,024-chair subset; near-copy $= d_{\mathrm{tr}} < 0.5\,\mathrm{median}(d_{\mathrm{val}})$ over each model's own pool ($N_{\mathrm{tr}}{=}1{,}024\text{--}5{,}422$; larger $N_{\mathrm{tr}}$ mechanically reduces min distance vs.\ $N_{\mathrm{val}}{=}256$).}
 \label{tab:nn_audit}
 \scriptsize
-\setlength{\tabcolsep}{2.5pt}
+\setlength{\tabcolsep}{2.2pt}
 \resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lcccccc@{}}
+\begin{tabular}{@{}lccccccc@{}}
 \toprule
-\textbf{Model} & $N_{\mathrm{tr}}$ & $d_{\mathrm{tr}}$ & $d_{\mathrm{val}}$ & \textbf{Ratio} & \textbf{Near-Copy} & \textbf{Dih.\,p90} \\
+\textbf{Model} & $N_{\mathrm{tr}}$ & $d_{\mathrm{tr}}$ & $d_{\mathrm{tr1024}}$ & $d_{\mathrm{val}}$ & \textbf{Ratio} & \textbf{Near-Copy} & \textbf{Dih.\,p90} \\
 \midrule
-\texttt{GlobalDense-7441} (30k) & 1,024 & 0.786 & 2.333 & 0.337 & \textbf{82.0\%} & 0.209 \\
-\textsc{Direct-WA-512} (50k) & 2,048 & 0.824 & 2.312 & 0.356 & 71.5\% & 0.185 \\
-\textsc{Direct-WA-512} (50k) & 5,422 & 0.905 & 2.560 & 0.354 & 69.5\% & 0.186 \\
-2-Stage $p{=}0.00$ (25k) & 5,422 & 1.004 & 2.434 & 0.412 & 66.4\% & 0.188 \\
-2-Stage $p{=}0.00$ (50k) & 5,422 & 0.841 & 2.594 & 0.324 & 81.6\% & 0.193 \\
-2-Stage $p{=}0.50$ (50k) & 5,422 & 1.014 & 2.291 & \textbf{0.443} & \textbf{55.5\%} & 0.192 \\
-2-Stage $p{=}0.50$ $H{=}512$ (60k) & 5,422 & 0.854 & \textbf{2.270} & 0.376 & 67.2\% & 0.198 \\
+\texttt{GlobalDense-7441} (30k) & 1,024 & 0.786 & \textbf{0.786} & 2.333 & 0.337 & \textbf{82.0\%} & 0.209 \\
+\textsc{Direct-WA-512} (50k) & 2,048 & 0.824 & 1.297 & 2.312 & 0.356 & 71.5\% & 0.185 \\
+\textsc{Direct-WA-512} (50k) & 5,422 & 0.905 & 1.685 & 2.560 & 0.354 & 69.5\% & 0.186 \\
+2-Stage $p{=}0.00$ (25k) & 5,422 & 1.004 & 1.668 & 2.434 & 0.412 & 66.4\% & 0.188 \\
+2-Stage $p{=}0.00$ (50k) & 5,422 & 0.841 & 1.756 & 2.594 & 0.324 & 81.6\% & 0.193 \\
+2-Stage $p{=}0.50$ (50k) & 5,422 & 1.014 & 1.607 & 2.291 & \textbf{0.443} & \textbf{55.5\%} & 0.192 \\
+2-Stage $p{=}0.50$ $H{=}512$ (60k) & 5,422 & 0.854 & 1.556 & \textbf{2.270} & 0.376 & 67.2\% & 0.198 \\
 \bottomrule
 \end{tabular}%
 }
@@ -261,10 +264,10 @@ Four central generative findings emerge from \cref{tab:dit_gen}, \cref{tab:nn_au
 \end{figure*}
 
 % ------------------------------------------------------------------------------
-\subsection{Zero-Shot Editing: Soft-Release Spectral Editing and Spatial Anchor Swap}
+\subsection{Zero-Shot Editing: Exploratory Diagnostic and Failure Limits}
 \label{sec:editing_results}
 
-\Cref{tab:editing} and \cref{fig:editing_audit} evaluate both training-free editing primitives on unseen validation chairs. Under \textbf{Soft-Release Spectral Editing} ($N{=}16{\times}4{=}64$ edits per $t_{\mathrm{rel}}$), diversity scales monotonically with earlier release ($1.803 \to 0.981 \to 0.359$) while maintaining 81.25--93.75\% single-component rate and low EikMAE (0.109--0.119). However, coarse source silhouette IoU remains flat at 38.45--39.58\% because the $p{=}0.50$ VAE latent distributes variance broadly (effective rank $506.3/512$, only 46.52\% latent variance in tokens $[0:4]$ vs.\ 73.81\% for $p{=}0.00$, \cref{fig:svd_energy}b) and initialization bridges from fresh noise rather than ODE inversion. Under \textbf{Spatial Anchor Swap} ($N{=}32$ unseen pairs), raw hemisphere swaps preserve upper geometry cleanly ($\mathrm{UpperL1}{=}0.00415$) but poorly match donor legs ($\mathrm{LowerL1}{=}0.09524$, 46.88\% 1-Comp). A 30-step seam polish (337.2\,ms) reduces donor mismatch \textbf{3.36$\times$} ($\mathrm{LowerL1}{=}0.02835$) with minimal upper drift ($\mathrm{UpperL1}{=}0.00537$), though raw single-component rate decreases modestly ($46.88\% \to 40.62\%$).
+We evaluate both training-free editing primitives (\cref{tab:editing}, \cref{fig:editing_audit}) as an exploratory diagnostic rather than a polished editing benchmark. Under \textbf{Soft-Release Spectral Editing} on the $p{=}0.50$ VAE latent ($N{=}16{\times}4{=}64$ edits/$t_{\mathrm{rel}}$), diversity drops monotonically with later release ($1.803 \to 0.981 \to 0.359$) at 81.25--93.75\% 1-Comp, yet coarse source silhouette IoU plateaus at 38.45--39.58\% (with visible seed homogeneity on \texttt{src01}, shifting its curved sled-base toward a generic 4-legged chair) because $p{=}0.50$ spreads variance broadly (only 46.52\% in tokens $[0:4]$ vs.\ 73.81\% for $p{=}0.00$, \cref{fig:svd_energy}b) and editing starts from fresh noise rather than ODE inversion. Under \textbf{Spatial Anchor Swap} ($N{=}32$ unseen pairs), raw swaps preserve upper geometry ($\mathrm{UpperL1}{=}0.00415$) but poorly fit donor legs ($\mathrm{LowerL1}{=}0.09524$, 46.88\% 1-Comp); a 30-step seam polish (337.2\,ms) cuts donor mismatch \textbf{3.36$\times$} ($\mathrm{LowerL1}{=}0.02835$) with minimal upper drift ($0.00537$), but lowers overall 1-Comp ($46.88\% \to 40.62\%$).
 
 \begin{table}[t]
 \centering

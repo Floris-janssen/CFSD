@@ -22,6 +22,7 @@
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{float}
+\usepackage{placeins}
 \usepackage{enumitem}
 
 % --- Citations & Hyperlinks ---
@@ -34,7 +35,6 @@
 \definecolor{rowtint}{RGB}{239, 245, 252}
 
 \captionsetup{font=small,labelfont=bf,skip=4pt}
-\captionsetup[sub]{font=footnotesize,labelfont=bf}
 
 % --- Notation Macros ---
 \newcommand{\R}{\mathbb{R}}
@@ -61,7 +61,7 @@
 % ABSTRACT (200-250 words)
 % ==============================================================================
 \begin{abstract}
-Representing 3D Signed Distance Functions (SDFs) as compact vectors of neural network weights enables continuous, resolution-independent implicit geometry, yet global sinusoidal implicit neural representations (INRs) suffer severe compression collapse when projected into low-dimensional latent spaces. We diagnose three coupled causes: (i) global Fourier phase interference across layers; (ii) optimization nullspace and bilinear cross-term drift in unconstrained or LoRA-adapted weights; and (iii) mismatch between isotropic Euclidean weight norms and 3D surface sensitivity. We evaluate two modular, low-VRAM unconditional weight-atom paradigms on a frozen 3-layer base INR ($D{=}384$, $\omega \le 11.5$) with QR-orthonormal atom dictionaries and $M{=}8$ bounded, unnormalized 3D Gaussian spatial anchors ($\alpha \in \R^{1792}$ compressed via a 512-D sensitivity-weighted KL-VAE, vs.\ zero-VAE \textsc{Direct-WA-512}), preserving exact coefficient-space linearity at every 3D coordinate. Evaluating all \textbf{677 unseen} \texttt{EPFL-IVRL/ShapeNetSDF} Chairs on locked \texttt{unit\_cube\_[-0.5,0.5]} coordinates ($128^3$ narrowband Marching Cubes; $\le 2.70$\,GB core stages, $3.58$\,GB max wide $H{=}512$ DiT, $0.47$\,GB inference), \textsc{WA-1792} vs.\ 7,441-D global dense at \emph{matched} $N_{\mathrm{tr}}{=}1{,}024$ lifts unseen 512-D SVD variance from 38.62\% to 70.11\% unweighted / 80.43\% GN-weighted and 512-D KL-VAE reconstruction by \textbf{+17.59\,pts} (63.70\% $\to$ 81.29\% F@1\%; \textbf{85.71\%} at $N_{\mathrm{tr}}{=}5{,}422$, +5.01\,pts from $D_F$, +1.19\,pts from thin-slab $\Lcal_{\mathrm{3D}}$). Crucially, under \emph{matched} 1,792-D $\to$ 512-D SVD compression on \texttt{test[0:64]} (identical anchors and $\omega \le 11.5$), pretrained bilinear \texttt{mLoRA-Asym} collapses \textbf{$-19.90$\,pts} (87.41\% $\to$ 67.51\% F@1\%), whereas \textsc{WA-1792} drops only $-6.52$\,pts (89.69\% $\to$ 83.17\%). Two controlled generative findings stand out at matched $N_{\mathrm{tr}}{=}5{,}422$ and 50k steps: (a) unwhitened flow matching ($p{=}0.00$) beats semi-whitened $p{=}0.50$ on all 5/5 metrics (54.69\% vs.\ 59.24\% 1-NNA, 50.91\% vs.\ 47.01\% COV, 82.55\% vs.\ 80.47\% 1-Comp; $p{=}1.00$ collapses to 63.41\% / 54.95\%); and (b) zero-VAE \textsc{Direct-WA-512} reaches 56.12\% 1-NNA, \textbf{86.33\%} 1-Comp (and \textbf{89.97\%} at 4-NFE Reflow-2, 1.48\,ms latent), while a \texttt{TrainNN} audit reveals the low-data global dense generator produces 82.0\% near-copies (6/8 first seeds fragmented). We report full negative results, editing limits, and memorization trade-offs transparently.
+Global sinusoidal implicit neural representations (INRs) for 3D Signed Distance Functions (SDFs) suffer severe \emph{compression collapse} when projected into low-dimensional latent spaces. We diagnose three coupled causes: cross-layer Fourier phase interference, nullspace and bilinear cross-term drift in unconstrained or LoRA-adapted weights, and mismatch between isotropic Euclidean weight norms and 3D surface sensitivity. On a frozen 3-layer base INR ($D{=}384$, $\omega \le 11.5$) with QR-orthonormal atom dictionaries and $M{=}8$ bounded unnormalized 3D Gaussian anchors, we evaluate two low-VRAM unconditional paradigms: two-stage \textsc{WA-1792} compressed via a 512-D sensitivity-weighted KL-VAE, and zero-VAE \textsc{Direct-WA-512}. Across all \textbf{677 unseen} \texttt{ShapeNetSDF} Chairs (\texttt{unit\_cube\_[-0.5,0.5]}, $128^3$ narrowband Marching Cubes; $\le 2.70$\,GB individual core stages, $0.47$\,GB inference), \textsc{WA-1792} vs.\ 7,441-D global dense at \emph{matched} $N_{\mathrm{tr}}{=}1{,}024$ raises unseen 512-D SVD variance from 38.62\% to 70.11\% unweighted / 80.43\% GN-weighted and 512-D VAE F@1\% by \textbf{+17.59\,pts} (63.70\% $\to$ 81.29\%; \textbf{85.71\%} at $N_{\mathrm{tr}}{=}5{,}422$). Under \emph{matched} 1,792-D $\to$ 512-D SVD on \texttt{test[0:64]}, pretrained bilinear \texttt{mLoRA-Asym} drops \textbf{$-19.90$\,pts} (87.41\% $\to$ 67.51\%) vs.\ $-6.52$\,pts (89.69\% $\to$ 83.17\%) for \textsc{WA-1792}. At matched $N_{\mathrm{tr}}{=}5{,}422$ and 50k steps, unwhitened flow matching ($p{=}0.00$) improves all five point-estimate metrics over $p{=}0.50$ (54.69\% vs.\ 59.24\% 1-NNA, 50.91\% vs.\ 47.01\% COV, 82.55\% vs.\ 80.47\% 1-Comp; $p{=}1.00$ at 25k collapses to 63.41\% / 54.95\%), while zero-VAE \textsc{Direct-WA-512} reaches 56.12\% 1-NNA and \textbf{86.33\%} 1-Comp (\textbf{89.97\%} at 4-NFE Reflow-2, 1.48\,ms latent). A \texttt{TrainNN} audit reveals both \texttt{GlobalDense-7441} (82.0\% near-copies, 6/8 fragmented seeds) and 50k $p{=}0.00$ (81.6\%) exhibit strong train-set proximity versus $p{=}0.50$ (55.5\%), which we report alongside negative results and editing limits.
 \end{abstract}
 
 % ==============================================================================
@@ -78,6 +78,7 @@ Representing 3D Signed Distance Functions (SDFs) as compact vectors of neural ne
 % ==============================================================================
 % REFERENCES
 % ==============================================================================
+\FloatBarrier
 {\small
 \bibliographystyle{plainnat}
 \bibliography{references}

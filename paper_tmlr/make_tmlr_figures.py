@@ -98,7 +98,7 @@ def make_pipeline_tmlr():
         "QR frames $(U_l, V_l)$ + $M{=}8$ Gaussian anchors $g_m(x)$\n"
         "Orthonormal atom bases $(Q_{\\mathrm{glob}}, Q_{\\mathrm{loc}})$:\n"
         "$\\Delta W_l(x;\\alpha) = \\Delta W_{l,0}(\\alpha^{(0)}) + \\sum_m g_m(x)\\Delta W_{l,m}(\\alpha^{(m)})$\n"
-        "Linear in $\\alpha \\in \\mathbb{R}^{1792}$; block-stacked Frobenius isometry\n"
+        "Linear in $\\alpha \\in \\mathbb{R}^{1792}$ (or $\\mathbb{R}^{512}$ zero-VAE); block iso.\n"
         "Phase 2 MAP fit + FP32 diagonal Gauss-Newton $\\tilde{F}_i$",
         "#eef4fc", C_BLUE, C_BLUE)
 
@@ -109,16 +109,16 @@ def make_pipeline_tmlr():
         "$W_{\\mathrm{enc}} = S^{-p}V_d^\\top D_F,\\;\\; W_{\\mathrm{dec}} = D_F^{-1}V_d S^p$\n"
         "Optional (compare vs. Direct-WA-512, zero VAE)\n"
         "Thin-slab 3D SDF distillation (EMA grad balancing)\n"
-        "Ordered latent $z \\in \\mathbb{R}^{16\\times 32}$ ($E_0 \\geq \\cdots \\geq E_{15}$)",
+        "Energy-ordered latent $z \\in \\mathbb{R}^{16\\times 32}$ ($E_0 \\geq \\cdots \\geq E_{15}$)",
         "#edf8f4", C_TEAL, C_TEAL)
 
     box(69.8, 2.0, 29.2, 22.0,
         "Stage 3: Spectral Flow DiT & Reflow-2",
         "12-layer 1D DiT ($16{\\times}32$ ordered tokens, $H{=}384/512$)\n"
-        "Energy-weighted Rectified Flow ($w_E \\propto E^{0.35}$)\n"
+        "Std-weighted Smooth-L1 Flow ($w \\propto \\sigma^{0.35}$, $\\beta{=}1.5$)\n"
         "Heun ODE solver (30 steps, 59 NFE, 21\u201334 ms lat.)\n"
         "Exact-paired 2-Rectified Flow distillation (16k pairs):\n"
-        "2\u20134 steps (1.14\u20132.28 ms lat.; 163 ms E2E MC)\n"
+        "2\u20134 steps (0.73\u20132.28 ms lat.; 164\u2013168 ms E2E MC)\n"
         "Zero-shot Anchor Swap & Soft-Release Editing",
         "#fdf3eb", C_ORANGE, C_ORANGE)
 

@@ -17,16 +17,16 @@ MESH_ROOT = os.path.join(ROOT, "local_ckpts", "tmlr2", "meshes")
 FIG_DIR = os.path.join(ROOT, "paper_tmlr", "figures")
 os.makedirs(FIG_DIR, exist_ok=True)
 
-# 10 distinct camera angles: (elev, azim, label)
+# 10 distinct camera angles aligned to canonical chair front (azim=270 = Front): (elev, azim, label)
 VIEWS_10 = [
-    (12, 0, "Front"),
-    (12, 45, "Front-L"),
-    (12, 90, "Left"),
-    (12, 135, "Back-L"),
-    (12, 180, "Back"),
-    (12, 225, "Back-R"),
-    (12, 270, "Right"),
-    (12, 315, "Front-R"),
+    (12, 270, "Front"),
+    (12, 315, "Front-L"),
+    (12, 0, "Left"),
+    (12, 45, "Back-L"),
+    (12, 90, "Back"),
+    (12, 135, "Back-R"),
+    (12, 180, "Right"),
+    (12, 225, "Front-R"),
     (68, 30, "High-Top"),
     (-58, 30, "Underside"),
 ]

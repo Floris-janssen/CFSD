@@ -67,7 +67,7 @@ def render_fig3_whiten_gamma_v2():
     ax1.plot(gammas, g_f1, "-o", color=C_BLUE, lw=2.2, ms=6.8, label="Clean F@1% (all 677)")
     ax1.plot(gammas, g_1c, "--s", color=C_TEAL, lw=1.9, ms=5.8, label="1-Comp% (all 677)")
     for x, y in zip(gammas, g_f1):
-        ax1.annotate(f"{y:.2f}%", (x, y), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.9, fontweight="bold", color=C_BLUE)
+        ax1.annotate(f"{y + 1e-6:.2f}%", (x, y), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.9, fontweight="bold", color=C_BLUE)
     ax1.set_xticks(gammas)
     ax1.set_xticklabels(["0.00\n($D_F=I$)", "0.25", "0.50\n(Ours)", "1.00"])
     ax1.set_ylim(64, 90.0)
@@ -84,9 +84,9 @@ def render_fig3_whiten_gamma_v2():
     ax2.axhline(50.0, color=C_RED, ls=":", lw=1.0, alpha=0.45)
     for x, y in zip(ps, p_nna):
         dy = 7 if x == 0.0 else (-13 if x == 1.0 else 7)
-        ax2.annotate(f"{y:.1f}%", (x, y), textcoords="offset points", xytext=(0, dy), ha="center", fontsize=7.5, color=C_RED, fontweight="bold")
+        ax2.annotate(f"{y + 1e-6:.1f}%", (x, y), textcoords="offset points", xytext=(0, dy), ha="center", fontsize=7.5, color=C_RED, fontweight="bold")
     for x, y in zip(ps, p_1c):
-        ax2.annotate(f"{y:.1f}%", (x, y), textcoords="offset points", xytext=(0, -13 if x == 0.0 else (-13 if x == 0.5 else -13)), ha="center", fontsize=7.5, color=C_TEAL, fontweight="bold")
+        ax2.annotate(f"{y + 1e-6:.1f}%", (x, y), textcoords="offset points", xytext=(0, -13 if x == 0.0 else (-13 if x == 0.5 else -13)), ha="center", fontsize=7.5, color=C_TEAL, fontweight="bold")
     ax2.set_xticks(ps)
     ax2.set_xticklabels(["p=0.00\n(50k steps)", "p=0.50\n(50k steps)", "p=1.00\n(25k steps)"])
     ax2.set_ylim(38, 95)

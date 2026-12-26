@@ -22,7 +22,7 @@
 \midrule
 \textbf{Stage 2: Spectral Skip VAE} & $z \in \R^{512}$ ($16{\times}32$ ordered tokens), MLP hidden 768, $p \in \{0.00, 0.50, 1.00\}$; 75 epochs, $B{=}64$, $\beta_{\mathrm{KL}}{=}10^{-4}$, input noise $0.02$, $w_{\mathrm{asym}}{=}0.20$; $\mathrm{lr}_{\mathrm{lin}}{=}1.2{\times}10^{-4}$, $\mathrm{lr}_{\mathrm{res}}{=}4.0{\times}10^{-4}$; cosine schedule; early stop on 2 stalls $<0.05\%$ val IoU ($\ge$ep 45). & 26.7\,min (0.7\,min w/o $\Lcal_{\mathrm{3D}}$) \\
 \midrule
-\textbf{Stage 3: 1D DiT \& Reflow-2} & $16{\times}32$ tokens, $H{=}384$, 12 layers, 6 heads (rescue: $H{=}512$, 8 heads), energy $\gamma{=}0.35$; $B{=}128$; 25k--50k uncond steps (smooth L1 $\beta{=}1.5$, EMA 0.999); 30-step Heun ODE (59 NFE); Reflow-2 on 16,384 exact-paired trajectories (15k steps, pseudo-Huber $c{=}0.05$, NFE$\in\{2,4,8,16\}$). & 25--51\,min / DiT \\
+\textbf{Stage 3: 1D DiT \& Reflow-2} & $16{\times}32$ tokens, $H{=}384$, 12 layers, 6 heads (wide teacher: $H{=}512$, 8 heads, 60k), no QK-norm, SVD + global-RMS scaling, logit-normal scale $0.8$, std weight $\gamma{=}0.35$; $B{=}128$; 25k--50k uncond steps (Smooth L1 $\beta{=}1.5$, EMA $0.995{\to}0.999$ at 2k); 30-step Heun ODE (59 NFE); Reflow-2 on 16,384 exact-paired trajectories (15k steps, EMA $0.997$, pseudo-Huber $c{=}0.05$, NFE$\in\{2,4,8,16\}$). & 25--51\,min ($H{=}512$: 90.3\,min) \\
 \bottomrule
 \end{tabularx}
 \end{table*}
@@ -86,7 +86,7 @@
 \section{Uncurated Multi-Angle Shaded Mesh Galleries}
 \label{app:galleries}
 
-Figures~\ref{fig:app_10v_gd}--\ref{fig:app_10v_p0} present strict 10-view multi-angle solid-triangle audits (Front, Front-L, Left, Back-L, Back, Back-R, Right, Front-R, High-Top, and Underside) and our \texttt{GlobalDense-7441} nearest-training-neighbor memorization check extracted directly from $128^3$ narrowband Marching Cubes with 100\% of faces rendered and zero post-hoc smoothing or component filtering.
+Figures~\ref{fig:app_10v_gd}--\ref{fig:app_10v_p0} present strict 10-view multi-angle solid-triangle audits (Front, Front-L, Left, Back-L, Back, Back-R, Right, Front-R, High-Top, and Underside, aligned to the canonical chair front at \texttt{azim=270$^\circ$}) and our \texttt{GlobalDense-7441} nearest-training-neighbor memorization check extracted directly from $128^3$ narrowband Marching Cubes with 100\% of faces rendered and zero post-hoc smoothing or component filtering.
 
 \begin{figure*}[t]
     \centering
