@@ -545,7 +545,9 @@ def main():
     fc_p1 = os.path.join(ck_dir, "phase1_feat_concat_1792.pt")
     if os.path.exists(fc_p1):
         ck = safe_load(fc_p1, map_location=device)
-        fc_inr.load_state_dict(ck["state_dict"]); fc_inr.eval(); fc_inr.freeze_bases_()
+        fc_inr.load_state_dict(ck["state_dict"]); fc_inr.eval()
+        for _p in fc_inr.parameters():
+            _p.requires_grad_(False)
         fc_mean = ck["train_code_mean"].float()
     else:
         print("[Stage1A] Training FeatConcat-1792 P1 (12k steps)...", flush=True)
@@ -574,7 +576,9 @@ def main():
     ml_p1 = os.path.join(ck_dir, "phase1_mlora_asym_1792.pt")
     if os.path.exists(ml_p1):
         ck = safe_load(ml_p1, map_location=device)
-        ml_inr.load_state_dict(ck["state_dict"]); ml_inr.eval(); ml_inr.freeze_bases_()
+        ml_inr.load_state_dict(ck["state_dict"]); ml_inr.eval()
+        for _p in ml_inr.parameters():
+            _p.requires_grad_(False)
         ml_mean = ck["train_code_mean"].float()
     else:
         print("[Stage1A] Training mLoRA-Asym-1792 P1 (12k steps)...", flush=True)

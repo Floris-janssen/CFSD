@@ -410,7 +410,9 @@ def run_mlora_asym_677_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
     ).to(device)
     if os.path.exists(mlora_p1_ckpt):
         d_ck = safe_load(mlora_p1_ckpt, map_location=device)
-        ml_model.load_state_dict(d_ck["state_dict"]); ml_model.eval(); ml_model.freeze_bases_()
+        ml_model.load_state_dict(d_ck["state_dict"]); ml_model.eval()
+        for _p in ml_model.parameters():
+            _p.requires_grad_(False)
         ml_mean = d_ck["train_code_mean"].float()
         p1_sec = d_ck.get("p1_sec", 0.0)
         print(f"  [mLoRA-Asym] Reused cached P1: {mlora_p1_ckpt}", flush=True)
