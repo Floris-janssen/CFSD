@@ -1,0 +1,138 @@
+{
+  "run_id": "posthoc_audits",
+  "week_tag": "PHASE1",
+  "timestamp_utc": "2026-12-26T18:48:04.045447Z",
+  "git_commit": "2851a9a",
+  "gpu_name": "Tesla T4",
+  "peak_vram_gb": 4.3589,
+  "wall_clock_sec": 729.59,
+  "split_name": "shapenetsdf_chair_unitcube",
+  "eval_n": 256,
+  "command": "/content/cfsd-v4/cfsd/tmlr/phase1_posthoc_audits.py --data_dir /content/work/data_cache/chair --work_dir /content/work --out_dir /content/work/phase1_out --run_logs_dir /content/work/run_logs --audit_val1200_n 128",
+  "metrics": {
+    "coord_scale": "unit_cube_[-0.5,0.5]",
+    "gpu_name": "Tesla T4 (sm_75)",
+    "nn_audits_20draw_matched256": {
+      "2stage_p050_50k": {
+        "n_gen": 256,
+        "n_train_own": 5422,
+        "n_draws": 20,
+        "pool_size": 256,
+        "matched_d_tr_mean_x1e3": 1.8232,
+        "matched_d_tr_std_x1e3": 0.0606,
+        "d_val_mean_x1e3": 1.979,
+        "matched_ratio_tr_over_val": 0.9213,
+        "matched_near_copy_pct": 11.39,
+        "matched_unique_nn_ratio": 0.4592,
+        "own_d_tr_mean_x1e3": 0.8701,
+        "own_ratio_tr_over_val": 0.4397,
+        "own_near_copy_pct": 55.47,
+        "own_unique_nn_ratio": 0.9258
+      },
+      "2stage_p000_50k": {
+        "n_gen": 256,
+        "n_train_own": 5422,
+        "n_draws": 20,
+        "pool_size": 256,
+        "matched_d_tr_mean_x1e3": 1.8979,
+        "matched_d_tr_std_x1e3": 0.0737,
+        "d_val_mean_x1e3": 2.0278,
+        "matched_ratio_tr_over_val": 0.9359,
+        "matched_near_copy_pct": 17.32,
+        "matched_unique_nn_ratio": 0.4918,
+        "own_d_tr_mean_x1e3": 0.6562,
+        "own_ratio_tr_over_val": 0.3236,
+        "own_near_copy_pct": 82.42,
+        "own_unique_nn_ratio": 0.9258
+      },
+      "global_dense_7441": {
+        "n_gen": 256,
+        "n_train_own": 1024,
+        "n_draws": 20,
+        "pool_size": 256,
+        "matched_d_tr_mean_x1e3": 1.7651,
+        "matched_d_tr_std_x1e3": 0.0453,
+        "d_val_mean_x1e3": 2.0155,
+        "matched_ratio_tr_over_val": 0.8757,
+        "matched_near_copy_pct": 20.96,
+        "matched_unique_nn_ratio": 0.5119,
+        "own_d_tr_mean_x1e3": 0.9269,
+        "own_ratio_tr_over_val": 0.4599,
+        "own_near_copy_pct": 62.89,
+        "own_unique_nn_ratio": 0.8672
+      },
+      "direct_wa512": {
+        "n_gen": 256,
+        "n_train_own": 2048,
+        "n_draws": 20,
+        "pool_size": 256,
+        "matched_d_tr_mean_x1e3": 1.7044,
+        "matched_d_tr_std_x1e3": 0.0514,
+        "d_val_mean_x1e3": 1.8905,
+        "matched_ratio_tr_over_val": 0.9015,
+        "matched_near_copy_pct": 20.84,
+        "matched_unique_nn_ratio": 0.51,
+        "own_d_tr_mean_x1e3": 0.4846,
+        "own_ratio_tr_over_val": 0.2563,
+        "own_near_copy_pct": 92.97,
+        "own_unique_nn_ratio": 0.9258
+      }
+    },
+    "real_val_calibration_5422": {
+      "n_gen": 256,
+      "n_train_own": 5422,
+      "n_draws": 20,
+      "pool_size": 256,
+      "matched_d_tr_mean_x1e3": 2.4266,
+      "matched_d_tr_std_x1e3": 0.0598,
+      "d_val_mean_x1e3": 2.4381,
+      "matched_ratio_tr_over_val": 0.9953,
+      "matched_near_copy_pct": 13.95,
+      "matched_unique_nn_ratio": 0.54,
+      "own_d_tr_mean_x1e3": 1.3317,
+      "own_ratio_tr_over_val": 0.5462,
+      "own_near_copy_pct": 46.09,
+      "own_unique_nn_ratio": 0.9648
+    },
+    "real_val_calibration_1024": {
+      "n_gen": 256,
+      "n_train_own": 1024,
+      "n_draws": 20,
+      "pool_size": 256,
+      "matched_d_tr_mean_x1e3": 2.4113,
+      "matched_d_tr_std_x1e3": 0.0356,
+      "d_val_mean_x1e3": 2.4381,
+      "matched_ratio_tr_over_val": 0.989,
+      "matched_near_copy_pct": 13.55,
+      "matched_unique_nn_ratio": 0.5291,
+      "own_d_tr_mean_x1e3": 1.827,
+      "own_ratio_tr_over_val": 0.7494,
+      "own_near_copy_pct": 27.34,
+      "own_unique_nn_ratio": 0.8008
+    },
+    "p000_vs_p050_memorization_delta": {
+      "delta_near_copy_pct": 5.93,
+      "delta_ratio_tr_over_val": 0.0146,
+      "flag_quality_memorization_tradeoff": true
+    },
+    "chair_val_step_parity_audit": {
+      "n_val": 128,
+      "val_1200_steps": {
+        "n": 128,
+        "f1_pct": 90.37,
+        "ucd2_x1e4": 1.2539,
+        "iou_pct": 80.79,
+        "single_comp_pct": 93.75
+      },
+      "val_1600_steps": {
+        "n": 128,
+        "f1_pct": 90.99,
+        "ucd2_x1e4": 1.1832,
+        "iou_pct": 81.35,
+        "single_comp_pct": 91.41
+      },
+      "delta_f1_1200_minus_1600": -0.62,
+      "delta_iou_1200_minus_1600": -0.56
+    }
+  }
+}
