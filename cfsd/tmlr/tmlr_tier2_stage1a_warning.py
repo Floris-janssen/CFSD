@@ -401,6 +401,7 @@ def main():
     ap.add_argument("--data_dir", type=str, required=True)
     ap.add_argument("--out_dir", type=str, required=True)
     ap.add_argument("--wa1792_p1_ckpt", type=str, default=None)
+    ap.add_argument("--wa_tr1024_precomp", type=str, default=None)
     ap.add_argument("--run_logs_dir", type=str, default=None)
     ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     ap.add_argument("--dit_steps", type=int, default=50000)
@@ -435,13 +436,18 @@ def main():
         d = safe_load(wa_p2_p); wa_tr_c, wa_tr_f, wa_te_c = d["tr_c"], d["tr_f"], d["te_c"]
     else:
         cfg_p2 = dict(cfg["phase2"]); cfg_p2["steps"] = 1200; cfg_p2["lr"] = 2.5e-2; cfg_p2["fisher_probes"] = 6
-        cl, fl = [], []
-        for s in range(0, 1024, 128):
-            e = min(1024, s + 128)
-            tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(wa_inr, tr_gt[s:e], tr_sf[s:e], tr_un[s:e], wa_mean, cfg_p2, compute_fisher=True)
-            cl.append(tb.half()); fl.append(fb.float())
-            print(f"  [WA-1792 P2 tr] {e}/1024", flush=True)
-        wa_tr_c, wa_tr_f = torch.cat(cl), torch.cat(fl)
+        if args.wa_tr1024_precomp and os.path.exists(args.wa_tr1024_precomp):
+            print(f"  [WA-1792] Reusing precomputed tr1024 from {args.wa_tr1024_precomp}!", flush=True)
+            dp = safe_load(args.wa_tr1024_precomp)
+            wa_tr_c, wa_tr_f = dp["tr_c"].half(), dp["tr_f"].float()
+        else:
+            cl, fl = [], []
+            for s in range(0, 1024, 128):
+                e = min(1024, s + 128)
+                tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(wa_inr, tr_gt[s:e], tr_sf[s:e], tr_un[s:e], wa_mean, cfg_p2, compute_fisher=True)
+                cl.append(tb.half()); fl.append(fb.float())
+                print(f"  [WA-1792 P2 tr] {e}/1024", flush=True)
+            wa_tr_c, wa_tr_f = torch.cat(cl), torch.cat(fl)
         wa_te_c, _, _, _, _ = fit_batch_cores_and_fp32_fisher(wa_inr, te_gt, te_sf, te_un, wa_mean, cfg_p2, compute_fisher=False)
         wa_te_c = wa_te_c.half()
         safe_torch_save({"tr_c": wa_tr_c, "tr_f": wa_tr_f, "te_c": wa_te_c}, wa_p2_p)
