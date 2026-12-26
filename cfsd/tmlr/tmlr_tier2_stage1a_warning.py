@@ -409,6 +409,7 @@ def main():
     ap.add_argument("--run_logs_dir", type=str, default=None)
     ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     ap.add_argument("--dit_steps", type=int, default=50000)
+    ap.add_argument("--skip_dit", action="store_true", help="Phase 1 mode: run Check 1+2 (merged AB^T SVD + paired stats) and exit before 50k DiTs")
     args = ap.parse_args()
 
     set_seed(42)
@@ -549,6 +550,29 @@ def main():
     }
     for k, v in tests.items():
         print(f"  [{k}] dF1={v['f1']['mean_diff']:+.2f} CI={v['f1']['ci95']} p={v['f1']['wilcoxon_p']:.3e} | d1C={v['c1_mcnemar']['diff_pct']:+.2f}% p={v['c1_mcnemar']['p']:.3e}", flush=True)
+
+    if args.skip_dit:
+        metrics = {
+            "coord_scale": COORD_SCALE_TAG,
+            "gpu_name": gpu_name,
+            "amp_dtype": str(amp_dtype),
+            "merged_mlora_dim": int(merged_wrap.total_dim),
+            "merged_mlora_sanity_max_err": max_err,
+            "table3c_summaries": {
+                "wa_1792": sum_wa,
+                "feat_concat_1792": sum_fc,
+                "mlora_raw_ab": sum_ml_raw,
+                "mlora_merged_abt": sum_ml_abt,
+            },
+            "paired_stat_tests": tests,
+        }
+        save_run_record(
+            run_logs_dir, "PHASE1", "stage1a_merged_abt_svd_and_stats", metrics,
+            command=" ".join(sys.argv), wall_clock_sec=round(time.time() - t_total, 2),
+            split_name="shapenetsdf_chair_n1024_test64", eval_n=64,
+        )
+        print("\n================ STAGE 1A CHECK 1+2 COMPLETE (--skip_dit) ================", flush=True)
+        return
 
     # ---------- CHECK 3: FeatConcat-1792 Generative DiT (N_tr=1,024 matched, 50k steps) ----------
     print("\n--- [CHECK 3] FeatConcat-1792 Unconditional Generative DiT (N_tr=1,024, 50k steps) ---", flush=True)
