@@ -433,18 +433,25 @@ def main():
         dec_fn = lambda z: vae.decode(z) * cs_d + cm_d
         return tr_z, va_z, dec_fn
 
-    # 3) 5-seed extension + NN galleries for p=0.00 (50k) and p=0.50 (50k) + Soft-Release check on p=0.00
+    # 3) 5-seed extension + NN galleries for TRUE 50k p=0.00 (trains cleanly if missing!) and 50k p=0.50 + Soft-Release check on p=0.00 (50k)
     nn_galleries = {}
     for lbl, vname, dit_p in [
-        ("2stage_p000_50k", "vae_gn_p000_l3d", os.path.join(args.work_dir, "tmlr_rev2", "dit_2stage_gn_p000_50k.pt")),
+        ("2stage_p000_50k", "vae_gn_p000_l3d", os.path.join(args.out_dir, "dit_2stage_gn_p000_50k.pt")),
         ("2stage_p050_50k", "vae_gn_p050_l3d", os.path.join(args.work_dir, "tmlr2", "dit_2stage_gn_p050.pt")),
     ]:
-        if not os.path.exists(dit_p):
-            print(f"  [SKIP] missing {dit_p}", flush=True); continue
-        tr_z, va_z, dec_fn = _load_vae_and_latents(os.path.join(args.work_dir, "tmlr1", vname), True)
+        alt_p = os.path.join(args.work_dir, "tmlr_rev2", "dit_2stage_gn_p000_50k.pt")
+        use_dit_p = alt_p if (lbl == "2stage_p000_50k" and os.path.exists(alt_p)) else dit_p
+        vdir = os.path.join(args.work_dir, "tmlr1", vname)
+        if not os.path.exists(os.path.join(vdir, "best.pt")):
+            print(f"  [SKIP] missing VAE {vdir}", flush=True); continue
+        tr_z, va_z, dec_fn = _load_vae_and_latents(vdir, True)
         sp = build_spectral_transform(tr_z, gn_weights=None, whiten_p=0.0, device=device)
-        ema_m = UncondSpectralDiT1D(n_tokens=16, tok_dim=32, dim=384, depth=12, heads=6).to(device)
-        ema_m.load_state_dict(safe_load(dit_p, map_location=device)["ema"]); ema_m.eval()
+        if os.path.exists(use_dit_p):
+            ema_m = UncondSpectralDiT1D(n_tokens=16, tok_dim=32, dim=384, depth=12, heads=6).to(device)
+            ema_m.load_state_dict(safe_load(use_dit_p, map_location=device)["ema"]); ema_m.eval()
+        else:
+            print(f"  [{lbl}] Missing cached 50k DiT -> training clean 50k steps at {use_dit_p}...", flush=True)
+            ema_m, _, _ = train_uncond_dit(sp["Z_norm"], sp["w_energy"], use_dit_p, lbl, steps=50000, device=device, amp_dtype=amp_dtype)
         gm, pcs_s = eval_seeds_ddof1(lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_m, sp, dec_fn, inr_1792, gt_ref_256_uc, M_rr_uc, (101, 202, 303, 404, 505), f"{lbl}-5seed", os.path.join(args.out_dir, f"meshes_{lbl}"), device, amp_dtype)
         nm = matched_pool_train_nn(pcs_s, tr_gt_all_uc, va_other_256_uc, n_draws=20, device=device)
         save_nn_gallery_bundle(pcs_s, tr_gt_all_uc, os.path.join(args.out_dir, f"nn_gt_{lbl}.npz"), device=device)
