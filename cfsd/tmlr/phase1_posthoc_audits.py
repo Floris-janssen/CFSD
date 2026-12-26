@@ -185,20 +185,13 @@ def main():
         _save_partial()
         print(f"  [TrainNN {lbl}] ratio={nm['matched_ratio_tr_over_val']} d_tr={nm['matched_d_tr_mean_x1e3']} near={nm['matched_near_copy_pct']}% uniq={nm['matched_unique_nn_ratio']}", flush=True)
 
-    # 1b. Direct-WA-512 (2,048 ckpt)
+    # 1b. Direct-WA-512 (2,048 ckpt) — load exact p2_dataset_full_tr16sh_allval.pt to match tmlr2 sp5 bit-for-bit!
     d5_dit_p = os.path.join(args.work_dir, "tmlr2", "dit_direct_wa512.pt")
-    d5_sh_dir = os.path.join(args.work_dir, "p2_cache", "p2_direct_wa512", "train")
-    if "direct_wa512" not in results["nn_audits_20draw_matched256"] and os.path.exists(d5_dit_p) and os.path.exists(os.path.join(d5_sh_dir, "codes_shard_000.pt")):
-        sh_files = sorted(f for f in os.listdir(d5_sh_dir) if f.startswith("codes_shard_") and f.endswith(".pt"))[:16]
-        cs_l, fs_l = [], []
-        for fn in sh_files:
-            sd = safe_load(os.path.join(d5_sh_dir, fn))
-            cs_l.append(sd["codes_fp16"].float())
-            fs_l.append(sd["fisher_fp32"].float())
-        tr_c5 = torch.cat(cs_l, 0); tr_f5 = torch.cat(fs_l, 0)
-        cm5, cs5 = tr_c5.mean(0), tr_c5.std(0).clamp_min(1e-5)
-        fn5 = (tr_f5 * (cs5 ** 2).unsqueeze(0)).clamp_min(1e-12)
-        gn5 = (fn5 / float(fn5.median().item())).pow(0.5).clamp(0.2, 10.0).mean(0)
+    d5_ds_p = os.path.join(args.work_dir, "p2_cache", "p2_direct_wa512", "p2_dataset_full_tr16sh_allval.pt")
+    if "direct_wa512" not in results["nn_audits_20draw_matched256"] and os.path.exists(d5_dit_p) and os.path.exists(d5_ds_p):
+        p2_512 = safe_load(d5_ds_p)
+        tr_c5 = p2_512["train_codes"].float()
+        gn5 = p2_512["train_fisher"].float().mean(dim=0).clamp(0.2, 10.0)
         sp5 = build_spectral_transform(tr_c5, gn_weights=gn5, whiten_p=0.50, device=device)
         ck5 = safe_load(d5_dit_p, map_location=device)
         ema5 = UncondSpectralDiT1D(n_tokens=16, tok_dim=32, dim=int(ck5.get("dim", 384)), depth=int(ck5.get("depth", 12)), heads=int(ck5.get("heads", 6))).to(device)
@@ -248,7 +241,12 @@ def main():
         print(f"\n--- [Phase 1.2] Chair WA-1792 Val Step-Parity Audit (1,200 vs 1,600 on val[0:{n_aud}]) ---", flush=True)
         wa_mean = safe_load(wa_p1)["train_code_mean"].float().to(device)
         cfg_p2 = dict(cfg["phase2"]); cfg_p2["steps"] = 1200; cfg_p2["lr"] = 2.5e-2
-        va_1200, _, _, _, _ = fit_batch_cores_and_fp32_fisher(inr_1792, va_gt[:n_aud], va_sf[:n_aud], va_un[:n_aud], wa_mean, cfg_p2, compute_fisher=False)
+        vl_1200 = []
+        for s in range(0, n_aud, 32):
+            e = min(n_aud, s + 32)
+            tb, _, _, _, _ = fit_batch_cores_and_fp32_fisher(inr_1792, va_gt[s:e], va_sf[s:e], va_un[s:e], wa_mean, cfg_p2, compute_fisher=False)
+            vl_1200.append(tb.cpu())
+        va_1200 = torch.cat(vl_1200, dim=0)
         res_1200 = _eval_subset_recon(inr_1792, va_1200, va_gt[:n_aud], va_sf[:n_aud], n_aud, device, amp_dtype)
         res_1600 = _eval_subset_recon(inr_1792, ds_wa["val_codes"][:n_aud], va_gt[:n_aud], va_sf[:n_aud], n_aud, device, amp_dtype)
         results["chair_val_step_parity_audit"] = {
