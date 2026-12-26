@@ -67,7 +67,8 @@ def render_fig3_whiten_gamma_v2():
     ax1.plot(gammas, g_f1, "-o", color=C_BLUE, lw=2.2, ms=6.8, label="Clean F@1% (all 677)")
     ax1.plot(gammas, g_1c, "--s", color=C_TEAL, lw=1.9, ms=5.8, label="1-Comp% (all 677)")
     for x, y in zip(gammas, g_f1):
-        ax1.annotate(f"{y + 1e-6:.2f}%", (x, y), textcoords="offset points", xytext=(0, 8), ha="center", fontsize=7.9, fontweight="bold", color=C_BLUE)
+        ox, oy = (26, -4) if x == 0.0 else (0, 8)
+        ax1.annotate(f"{y + 1e-6:.2f}%", (x, y), textcoords="offset points", xytext=(ox, oy), ha="center", fontsize=7.9, fontweight="bold", color=C_BLUE)
     ax1.set_xticks(gammas)
     ax1.set_xticklabels(["0.00\n($D_F=I$)", "0.25", "0.50\n(Ours)", "1.00"])
     ax1.set_ylim(64, 90.0)
@@ -89,12 +90,12 @@ def render_fig3_whiten_gamma_v2():
         ax2.annotate(f"{y + 1e-6:.1f}%", (x, y), textcoords="offset points", xytext=(0, -13 if x == 0.0 else (-13 if x == 0.5 else -13)), ha="center", fontsize=7.5, color=C_TEAL, fontweight="bold")
     ax2.set_xticks(ps)
     ax2.set_xticklabels(["p=0.00\n(50k steps)", "p=0.50\n(50k steps)", "p=1.00\n(25k steps)"])
-    ax2.set_ylim(38, 95)
+    ax2.set_ylim(33, 96)
     ax2.set_xlabel(r"Spectral Whitening Exponent $p$")
     ax2.set_ylabel("Metric (%)")
     ax2.set_title(r"(b) Whitening $p$: Recon Invariance vs. Flow Collapse", fontweight="bold")
     ax2.grid(axis="y", ls=":", alpha=0.5)
-    ax2.legend(loc="lower left", frameon=True, fontsize=6.9, ncol=2)
+    ax2.legend(loc="lower center", frameon=True, framealpha=0.95, fontsize=6.9, ncol=2)
 
     plt.tight_layout()
     for ext in ("pdf", "png"):
@@ -265,6 +266,7 @@ def render_fig6_gen_gallery_v2():
             m, nc = load_mesh_info(p)
             ax = axes[r, c]
             render_mesh_ax(ax, m, elev=16, azim=38, base_color=col)
+            ax.set_xlim(-0.66, 0.66); ax.set_ylim(-0.66, 0.66)
             ax.set_title(f"s{c:02d} (c={nc})", fontsize=7.5, color="#0F172A" if nc == 1 else C_RED, pad=2)
             if c == 0:
                 ax.text(-0.10, 0.5, rlabel, transform=ax.transAxes, fontsize=7.6, fontweight="bold", va="center", ha="right")

@@ -67,23 +67,50 @@ All hyperparameters are documented in [`configs/tmlr_uncond.yaml`](configs/tmlr_
 
 ```bash
 # 1. Prepare EPFL-IVRL/ShapeNetSDF Chairs (5,422 train / 677 val shards)
-python -m cfsd.rebuttal.prepare_hf_dataset --category chair --out_dir /path/to/data
+#    Writes <WORK>/data_cache/chair/dataset_index.json
+python -m cfsd.rebuttal.prepare_hf_dataset --category chair --work_dir /path/to/work
 
 # 2. TMLR-1: Phase 1/2 (WA-1792 & Direct-WA-512), zero-VAE SVD gamma sweep,
 #    unconditional 512-D Skip KL-VAE ablations, and GlobalDense-7441 baseline (all 677 val)
-python -m cfsd.tmlr.tmlr1_full64_rep_and_vae --data_dir /path/to/data --out_dir /path/to/work
+python -m cfsd.tmlr.tmlr1_full64_rep_and_vae \
+  --data_dir /path/to/work/data_cache/chair \
+  --work_dir /path/to/work/tmlr1 \
+  --wa1792_p1_ckpt /path/to/work/ckpts/phase1_wa1792.pt \
+  --wa512_p1_ckpt /path/to/work/ckpts/phase1_direct_wa512.pt \
+  --kt3_dir /path/to/work/p2_cache \
+  --run_logs_dir /path/to/work/run_logs \
+  --config configs/tmlr_uncond.yaml
 
 # 3. TMLR-1B: Matched N_tr=1,024 control for WA-1792 vs. GlobalDense-7441
-python -m cfsd.tmlr.tmlr1b_matched_n1024_control --data_dir /path/to/data --work_dir /path/to/work
+python -m cfsd.tmlr.tmlr1b_matched_n1024_control \
+  --data_dir /path/to/work/data_cache/chair \
+  --work_dir /path/to/work \
+  --config configs/tmlr_uncond.yaml
 
 # 4. TMLR-2: Unconditional 12-layer 1D Flow Matching DiTs, Reflow-2, and zero-shot editing
-python -m cfsd.tmlr.tmlr2_full64_dit_reflow_edit --data_dir /path/to/data --work_dir /path/to/work
+python -m cfsd.tmlr.tmlr2_full64_dit_reflow_edit \
+  --data_dir /path/to/work/data_cache/chair \
+  --wa1792_p1_ckpt /path/to/work/ckpts/phase1_wa1792.pt \
+  --wa512_p1_ckpt /path/to/work/ckpts/phase1_direct_wa512.pt \
+  --kt3_dir /path/to/work/p2_cache \
+  --tmlr1_dir /path/to/work/tmlr1 \
+  --work_dir /path/to/work/tmlr2 \
+  --run_logs_dir /path/to/work/run_logs
 
 # 5. Rev2 Gap Closers: GlobalDense memorization audit, step/data-matched 50k runs,
 #    Direct-WA-512 Reflow-2, and matched 1,792-D -> 512-D SVD baseline comparison
-python -m cfsd.tmlr.tmlr_rev2_close_gaps --data_dir /path/to/data --work_dir /path/to/work --stage all
+python -m cfsd.tmlr.tmlr_rev2_close_gaps \
+  --data_dir /path/to/work/data_cache/chair \
+  --wa1792_p1_ckpt /path/to/work/ckpts/phase1_wa1792.pt \
+  --wa512_p1_ckpt /path/to/work/ckpts/phase1_direct_wa512.pt \
+  --p2_dir /path/to/work/p2_cache \
+  --tmlr1_dir /path/to/work/tmlr1 \
+  --tmlr2_dir /path/to/work/tmlr2 \
+  --out_dir /path/to/work/tmlr_rev2 \
+  --run_logs_dir /path/to/work/run_logs \
+  --stage all
 
-# 6. Regenerate figures and compile PDF (requires local exported PLY meshes + MiKTeX/TeX Live)
+# 6. Regenerate figures and compile PDF (requires local exported PLY meshes under local_ckpts/tmlr_rev2/)
 python paper_tmlr/render_rev2_stage1_figs.py
 python paper_tmlr/render_rev2_all_figs.py
 cd paper_tmlr && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex

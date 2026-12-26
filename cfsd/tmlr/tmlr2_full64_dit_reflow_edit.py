@@ -446,7 +446,7 @@ def main():
     spec_dir512 = build_spectral_transform(p2_512["train_codes"].float(), gn_weights=gn_512, whiten_p=0.50, device=device)
     ema_dir512, w_d512, v_d512 = train_uncond_dit(spec_dir512["Z_norm"], spec_dir512["w_energy"], os.path.join(args.work_dir, "dit_direct_wa512.pt"), "DiT-Direct-WA512", steps=50000, device=device, amp_dtype=amp_dtype)
     gen_results["direct_wa512"] = eval_3seed_256_unitcube(
-        lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_dir512, spec_dir512, lambda z: z, inr_512,
+        lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_dir512, spec_dir512, lambda z: z, inr_512,
         gt_ref_256_uc, M_rr_uc, "Direct-WA512-59NFE", os.path.join(args.work_dir, "meshes_direct_wa512"), device, amp_dtype
     )
     gen_results["direct_wa512"]["train_wall_sec"] = w_d512; gen_results["direct_wa512"]["train_peak_vram_gb"] = v_d512
@@ -474,7 +474,7 @@ def main():
             return _dec
         dec_v = _mk_dec(vae)
         gen_results[tag] = eval_3seed_256_unitcube(
-            lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_v, spec_v, dec_v, inr_1792,
+            lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_v, spec_v, dec_v, inr_1792,
             gt_ref_256_uc, M_rr_uc, f"{tag}-59NFE", os.path.join(args.work_dir, f"meshes_{tag}") if tag == "2stage_gn_p050" else None, device, amp_dtype
         )
         gen_results[tag]["train_wall_sec"] = w_v; gen_results[tag]["train_peak_vram_gb"] = v_v
@@ -501,7 +501,7 @@ def main():
     spec_gd = build_spectral_transform(gd_vck["train_latents"].float(), gn_weights=None, whiten_p=0.0, device=device)
     ema_gd, w_gd, v_gd = train_uncond_dit(spec_gd["Z_norm"], spec_gd["w_energy"], os.path.join(args.work_dir, "dit_global_dense_7441.pt"), "DiT-GlobalDense-7441", steps=30000, device=device, amp_dtype=amp_dtype)
     gen_results["global_dense_7441"] = eval_3seed_256_unitcube(
-        lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_gd, spec_gd,
+        lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_gd, spec_gd,
         lambda z: gd_vae.decode(z) * gd_cs + gd_cm, gd_inr, gt_ref_256_uc, M_rr_uc, "GlobalDense7441-59NFE", None, device, amp_dtype
     )
     gen_results["global_dense_7441"]["train_wall_sec"] = w_gd; gen_results["global_dense_7441"]["train_peak_vram_gb"] = v_gd
@@ -524,7 +524,7 @@ def main():
         print(f"\n[Stop Alert 1 TRIGGERED] Winning {winner_key} has 1-NNA={gen_results[winner_key]['mean_1nna_pct']}% / COV={gen_results[winner_key]['mean_cov_pct']}% -> Running wider H=512, depth=12, 60k rescue DiT...", flush=True)
         ema_h512, w_h, v_h = train_uncond_dit(spec_win["Z_norm"], spec_win["w_energy"], os.path.join(args.work_dir, f"dit_{winner_key}_H512_60k.pt"), f"DiT-{winner_key}-H512", steps=60000, dim=512, depth=12, heads=8, device=device, amp_dtype=amp_dtype)
         m_h512 = eval_3seed_256_unitcube(
-            lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_h512, spec_win, dec_win, inr_win,
+            lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_h512, spec_win, dec_win, inr_win,
             gt_ref_256_uc, M_rr_uc, f"{winner_key}-H512-59NFE", os.path.join(args.work_dir, "meshes_winner_teacher"), device, amp_dtype
         )
         m_h512["train_wall_sec"] = w_h; m_h512["train_peak_vram_gb"] = v_h
@@ -545,7 +545,7 @@ def main():
     with torch.no_grad():
         for s in range(0, n_pairs, 512):
             e = min(s + 512, n_pairs)
-            z1_p[s:e] = sample_heun_ode(ema_win, z0_p[s:e].to(device), steps=30).cpu()
+            z1_p[s:e] = sample_heun_ode(ema_win, z0_p[s:e].to(device), steps=30, amp_dtype=amp_dtype).cpu()
 
     rf_dim = ema_win.in_proj.out_features
     rf_heads = 8 if rf_dim == 512 else 6
@@ -589,7 +589,7 @@ def main():
     reflow_res = {}
     for nfe in (2, 4, 8, 16):
         reflow_res[f"nfe_{nfe}"] = eval_3seed_256_unitcube(
-            lambda m, z0, _s=nfe: sample_euler_ode(m, z0, steps=_s), rf2_ema, spec_win, dec_win, inr_win,
+            lambda m, z0, _s=nfe: sample_euler_ode(m, z0, steps=_s, amp_dtype=amp_dtype), rf2_ema, spec_win, dec_win, inr_win,
             gt_ref_256_uc, M_rr_uc, f"Reflow2-{nfe}NFE",
             os.path.join(args.work_dir, "meshes_winner_rf2_4nfe") if nfe == 4 else None, device, amp_dtype
         )

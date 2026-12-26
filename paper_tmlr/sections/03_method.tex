@@ -66,7 +66,7 @@ In Phase~1, we initialize all QR raw matrices with unit column norms ($1/\sqrt{\
 \end{aligned}
 \label{eq:p2_loss}
 \end{equation}
-with $\lambda_z{=}5.2$, $\lambda_e{=}0.44$, $\lambda_r{=}2.1{\times}10^{-2}$, each SDF and Eikonal term averaged (\texttt{.mean()}) over its sample subset, calibrated interior-protection weights and sign-hinge penalty inside $\Lcal_{\mathrm{surf,asym}}$ ($w_a{=}3.6$ for $s{<}0, \hat{s}{>}s$; $w_f{=}2.1$ for $s{<}-0.002, \hat{s}{>}-0.004$), and tetrahedral finite-difference Eikonal regularization $\Lcal_{\mathrm{eik}}^{\mathrm{tet}}$ ($\epsilon{=}4{\times}10^{-3}$) evaluated on \emph{both} near-surface ($96$ pts) and uniform off-surface ($64$ pts) samples to prevent free-space gradient oscillations.
+with $\lambda_z{=}5.2$, $\lambda_e{=}0.44$, $\lambda_r{=}2.1{\times}10^{-2}$ (where code divides the regularizer by code dimension $d$, i.e., $\frac{\lambda_r}{d}\norm{\alpha_i - \bar{\alpha}}_2^2$, averages every SDF/Eikonal term via \texttt{.mean()}, sets \texttt{sign\_weight=0.0}, and evaluates $\Lcal_{\mathrm{eik}}^{\mathrm{tet}}$ on even steps only), calibrated interior-protection multiplicative weights inside $\Lcal_{\mathrm{surf,asym}}$ ($w_a{=}3.6$ for $s{<}0, \hat{s}{>}s$; $w_f{=}2.1$ for $s{<}-0.002, \hat{s}{>}-0.004$), and tetrahedral finite-difference Eikonal regularization $\Lcal_{\mathrm{eik}}^{\mathrm{tet}}$ ($\epsilon{=}4{\times}10^{-3}$) evaluated on \emph{both} near-surface ($96$ pts) and uniform off-surface ($64$ pts) samples to prevent free-space gradient oscillations.
 
 % ------------------------------------------------------------------------------
 \subsection{Sensitivity-Weighted Semi-Whitened Spectral Skip VAE}
@@ -103,7 +103,7 @@ Because $\mathrm{diag}(s_k^p)\mathrm{diag}(s_k^{-p}) = I_d$, the skip product $W
 \end{aligned}
 \label{eq:s3_loss}
 \end{equation}
-where $\Lcal_{\mathrm{sens}} = \E[\norm{\tilde{F}_i^{1/2}\odot(\hat{\tilde{\alpha}}_i - \tilde{\alpha}_i)}_2^2]$ uses the per-shape tempered sensitivity weights, $\beta_{\mathrm{KL}}{=}10^{-4}$, and $\Lcal_{\mathrm{3D}}$ is a category-agnostic thin-slab SDF distillation loss (detecting thin surfaces automatically via opposite-direction finite probes $\min(f(x{+}\delta u), f(x{-}\delta u)) > -0.004$).
+where $\Lcal_{\mathrm{sens}} = \E[\mathrm{mean}(\tilde{F}_i \odot (\hat{\tilde{\alpha}}_i - \tilde{\alpha}_i)^{\odot 2})]$ and $\Lcal_{\mathrm{KL}}$ both average across coordinates (\texttt{.mean()}), $\beta_{\mathrm{KL}}{=}10^{-4}$, and $\Lcal_{\mathrm{3D}}$ is a category-agnostic thin-slab SDF distillation loss (detecting thin surfaces automatically via opposite-direction finite probes $\min(f(x{+}\delta u), f(x{-}\delta u)) > -0.004$).
 
 After training, each latent dimension $j \in \{1,\dots,512\}$ carries a measurable 3D functional energy $E_j = \sigma_{z,j}\norm{D_F (W_{\mathrm{dec}})_{:,j}}_2$. Grouping the SVD-ordered latent coordinates into $T{=}16$ tokens of width $C{=}32$ yields a strictly monotonically decaying coarse-to-fine spectrum ($E_0/E_{\max} = 1.000 \to E_{15}/E_{\max} = 0.1580$ for $p{=}0.50$, $0.1585$ for $p{=}0.00$; \cref{fig:svd_energy}b).
 
@@ -112,7 +112,7 @@ After training, each latent dimension $j \in \{1,\dots,512\}$ carries a measurab
 \label{sec:stage3}
 
 \paragraph{1D Spectral Flow Matching DiT.}
-Rather than diffusing raw 1,792-D weights directly, we apply a lossless $512{\times}512$ GN-weighted orthogonal SVD rotation with semi-whitening exponent $p$ and divide by a single global RMS scalar $g_{\mathrm{rms}}$ ($x_1 = Z_{\mathrm{ord}} / g_{\mathrm{rms}}$, preserving the per-channel $p$-dependent spectrum rather than per-coordinate z-scoring). We then train a 12-layer 1D Diffusion Transformer~\cite{peebles2023dit} ($H{=}384$, 6 heads; standard \texttt{nn.MultiheadAttention} without QK-norm) over the $16{\times}32$ sequence using linear Conditional Flow Matching / Rectified Flow~\cite{lipman2023flowmatching,liu2023rectified}:
+Rather than diffusing raw 1,792-D weights directly, we apply a lossless $512{\times}512$ orthogonal SVD rotation and divide by a single global RMS scalar $g_{\mathrm{rms}}$: for \textbf{two-stage VAEs}, this is an unweighted rotation of the already-scaled VAE latents (\texttt{gn\_weights=None, whiten\_p=0.0}, so $x_1 = Z_{\mathrm{ord}}/g_{\mathrm{rms}}$); for zero-VAE \textbf{\textsc{Direct-WA-512}}, it applies GN-weighted SVD with \texttt{whiten\_p=0.50} ($x_1 = (Z_{\mathrm{ord}} \oslash \sigma_{\mathrm{ord}}^{0.5})/g_{\mathrm{rms}}$). We then train a 12-layer 1D Diffusion Transformer~\cite{peebles2023dit} ($H{=}384$, 6 heads; standard \texttt{nn.MultiheadAttention} without QK-norm) over the $16{\times}32$ sequence using linear Conditional Flow Matching / Rectified Flow~\cite{lipman2023flowmatching,liu2023rectified}:
 \begin{equation}
     x_t = (1{-}t)x_0 + t x_1,\quad u_t = x_1 - x_0,\quad x_0 \sim \N(0, I),
 \label{eq:rf_path}

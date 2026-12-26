@@ -624,7 +624,7 @@ def main():
     ap.add_argument("--kt3_dir", type=str, default="/content/work/tmlr_phase1/p2_cache")
     ap.add_argument("--work_dir", type=str, default="/content/work/tmlr_phase1/tmlr1")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
-    ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
+    ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     ap.add_argument("--vae_epochs", type=int, default=90)
     ap.add_argument("--direct512_train_shards", type=int, default=None)
     ap.add_argument("--gd_train_shards", type=int, default=16)

@@ -202,7 +202,7 @@ def main():
     ap.add_argument("--work_root", type=str, default="/content/work")
     ap.add_argument("--out_dir", type=str, default="/content/work/tmlr_phase1/tmlr3")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
-    ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
+    ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     args = ap.parse_args()
 
     set_seed(42)

@@ -140,7 +140,7 @@ def run_spatial_functa_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
 
     spec = build_spectral_transform(tr_z, gn_weights=None, whiten_p=0.50, device=device)
     ema, _, _ = train_uncond_dit(spec["Z_norm"], spec["w_energy"], os.path.join(out_dir, "dit_functa.pt"), "DiT-SpatialFuncta", steps=30000, device=device, amp_dtype=amp_dtype)
-    gen = eval_3seed_256_unitcube(lambda m, z0: sample_heun_ode(m, z0, steps=30), ema, spec, lambda z: z, model, gt_ref_256_uc, M_rr_uc, "SpatialFuncta-59NFE", None, device, amp_dtype)
+    gen = eval_3seed_256_unitcube(lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema, spec, lambda z: z, model, gt_ref_256_uc, M_rr_uc, "SpatialFuncta-59NFE", None, device, amp_dtype)
     gpu_h = round((time.time() - t_gpu0) / 3600.0, 3)
 
     rep = {"method": "Spatial Functa / FiLM (ICML 2023)", "latent_dim": 512, "coord_scale": COORD_SCALE_TAG,
@@ -210,7 +210,7 @@ def run_explicit_triplane_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_
 
     spec = build_spectral_transform(tr_z, gn_weights=None, whiten_p=0.0, device=device)
     ema, _, _ = train_uncond_dit(spec["Z_norm"], spec["w_energy"], os.path.join(out_dir, "dit_triplane.pt"), "DiT-TriplaneSDF", steps=30000, device=device, amp_dtype=amp_dtype)
-    gen = eval_3seed_256_unitcube(lambda m, z0: sample_heun_ode(m, z0, steps=30), ema, spec, lambda z: z, tri, gt_ref_256_uc, M_rr_uc, "TriplaneSDF-59NFE", None, device, amp_dtype)
+    gen = eval_3seed_256_unitcube(lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema, spec, lambda z: z, tri, gt_ref_256_uc, M_rr_uc, "TriplaneSDF-59NFE", None, device, amp_dtype)
     gpu_h = round((time.time() - t_gpu0) / 3600.0, 3)
 
     rep = {"method": "Explicit Triplane SDF VAE (Diffusion-SDF style)", "latent_dim": 512, "coord_scale": COORD_SCALE_TAG,
@@ -298,7 +298,7 @@ def run_hyperdiffusion_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
         g = torch.Generator(device=device).manual_seed(seed)
         z0 = torch.randn(256, 8704, generator=g, device=device)
         torch.cuda.synchronize(); t_l = time.perf_counter()
-        z_gen = sample_heun_ode(ema, z0, steps=30) * std_d + mu_d
+        z_gen = sample_heun_ode(ema, z0, steps=30, amp_dtype=amp_dtype) * std_d + mu_d
         w_gen = z_gen[:, :CompactHyperMLP.TOTAL_DIM]
         torch.cuda.synchronize(); lat_ms = (time.perf_counter() - t_l) * 1000.0 / 256.0
         lat_ms_l.append(lat_ms)
@@ -401,7 +401,7 @@ def run_mlora_asym_677_baseline(tr_gt, tr_sf, tr_un, va_gt, va_sf, va_un, gt_ref
     ema, _, _ = train_uncond_dit(spec["Z_norm"], spec["w_energy"], os.path.join(out_dir, "dit_mlora.pt"), "DiT-mLoRA-Asym", steps=30000, device=device, amp_dtype=amp_dtype)
     V512_d, mu_d, cs_d = V512.to(device), mu.to(device), cs.to(device)
     gen = eval_3seed_256_unitcube(
-        lambda m, z0: sample_heun_ode(m, z0, steps=30), ema, spec,
+        lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema, spec,
         lambda z: (z @ V512_d) * cs_d + mu_d, ml_model, gt_ref_256_uc, M_rr_uc, "mLoRA-Asym-59NFE", None, device, amp_dtype
     )
     rep = {"method": "Pretrained Localized mLoRA-Asym (CVPR 2026)", "latent_dim": 1792, "coord_scale": COORD_SCALE_TAG,
@@ -419,7 +419,7 @@ def main():
     ap.add_argument("--kt2_mlora_ckpt", type=str, default="/content/work/tmlr_phase1/ckpts/mlora_asym_1792_p1.pt")
     ap.add_argument("--work_dir", type=str, default="/content/work/tmlr_phase1/tmlr4")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
-    ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
+    ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     args = ap.parse_args()
 
     set_seed(42)

@@ -196,7 +196,7 @@ def sample_seed101_pcs_and_stats(
     g = torch.Generator(device=device).manual_seed(seed)
     z0 = torch.randn(n_gen, 512, generator=g, device=device)
     with torch.no_grad():
-        z_norm = sample_heun_ode(ema_dit, z0, steps=30)
+        z_norm = sample_heun_ode(ema_dit, z0, steps=30, amp_dtype=amp_dtype)
         theta_gen = decode_fn(inverse_spectral_transform(z_norm, spec, device))
     pcs, details, c1s = [], [], []
     for i in range(n_gen):
@@ -533,7 +533,7 @@ def run_stage2_matched_budgets(args, idx_d, device, amp_dtype):
     )
     dec_p000 = lambda z: vae_p000.decode(z) * cs17 + cm17
     res_p000_50k = eval_3seed_256_unitcube(
-        lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_p000_50k, spec_p000, dec_p000, inr_1792,
+        lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_p000_50k, spec_p000, dec_p000, inr_1792,
         gt_ref_256_uc, M_rr_uc, "2stage_gn_p000_50k-59NFE",
         os.path.join(args.out_dir, "meshes_2stage_gn_p000_50k"), device, amp_dtype,
     )
@@ -562,7 +562,7 @@ def run_stage2_matched_budgets(args, idx_d, device, amp_dtype):
         "DiT-Direct-WA512-5422", steps=50000, device=device, amp_dtype=amp_dtype,
     )
     res_d512_5422 = eval_3seed_256_unitcube(
-        lambda m, z0: sample_heun_ode(m, z0, steps=30), ema_d512, spec_d512, lambda z: z, inr_512,
+        lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_d512, spec_d512, lambda z: z, inr_512,
         gt_ref_256_uc, M_rr_uc, "Direct-WA512-5422-59NFE",
         os.path.join(args.out_dir, "meshes_direct_wa512_5422"), device, amp_dtype,
     )
@@ -590,7 +590,7 @@ def run_stage2_matched_budgets(args, idx_d, device, amp_dtype):
         with torch.no_grad():
             for s in range(0, n_pairs, 512):
                 e = min(s + 512, n_pairs)
-                z1_p[s:e] = sample_heun_ode(ema_d512, z0_p[s:e].to(device), steps=30).cpu()
+                z1_p[s:e] = sample_heun_ode(ema_d512, z0_p[s:e].to(device), steps=30, amp_dtype=amp_dtype).cpu()
         rf2.load_state_dict(ema_d512.state_dict())
         rf2_ema.load_state_dict(rf2.state_dict())
         opt_rf = torch.optim.AdamW(rf2.parameters(), lr=1.5e-4, weight_decay=1e-4)
@@ -631,7 +631,7 @@ def run_stage2_matched_budgets(args, idx_d, device, amp_dtype):
     d512_rf_res = {"final_pseudo_huber_loss": rf_final_loss}
     for nfe in (2, 4, 8, 16):
         d512_rf_res[f"nfe_{nfe}"] = eval_3seed_256_unitcube(
-            lambda m, z0, _s=nfe: sample_euler_ode(m, z0, steps=_s), rf2_ema, spec_d512, lambda z: z, inr_512,
+            lambda m, z0, _s=nfe: sample_euler_ode(m, z0, steps=_s, amp_dtype=amp_dtype), rf2_ema, spec_d512, lambda z: z, inr_512,
             gt_ref_256_uc, M_rr_uc, f"Direct512-Reflow2-{nfe}NFE",
             os.path.join(args.out_dir, "meshes_direct_wa512_5422_rf2_4nfe") if nfe == 4 else None, device, amp_dtype,
         )
@@ -879,7 +879,7 @@ def main():
     ap.add_argument("--tmlr2_dir", type=str, default="/content/work/tmlr_phase1/tmlr2")
     ap.add_argument("--out_dir", type=str, default="/content/work/tmlr_rev2")
     ap.add_argument("--run_logs_dir", type=str, default="/content/work/run_logs")
-    ap.add_argument("--config", type=str, default="configs/v4_default.yaml")
+    ap.add_argument("--config", type=str, default="configs/tmlr_uncond.yaml")
     args = ap.parse_args()
 
     set_seed(42)

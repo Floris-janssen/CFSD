@@ -1,17 +1,19 @@
-# Finalized Unconditional TMLR Hyperparameters
+# Finalized Unconditional TMLR Hyperparameters (schema-compatible with all cfsd/tmlr scripts)
 # Paper: "Resolving Compression Collapse in Spatially-Localized Weight-Space 3D Signed Distance Functions"
 # Locked evaluation scale: unit_cube_[-0.5,0.5], 128^3 narrowband Marching Cubes, symmetric 16k F@1%
 
 dataset:
   repo_id: "EPFL-IVRL/ShapeNetSDF"
   category: "chair"
+  coord_bound: 1.02
+  unit_scale: 2.0
   n_train: 5422          # 43 shards
   n_val: 677             # 6 shards (all unseen)
   coord_domain_inr: [-1.0, 1.0]
   coord_scale_eval: "unit_cube_[-0.5,0.5]"
-  eval_val_slice_gen: [16, 272]  # N=256 fixed reference for 3-seed generative metrics
+  eval_val_slice_gen: [16, 272]  # N=256 fixed reference for multi-seed generative metrics
 
-phase1_wa1792:
+phase1:
   core_mode: "weight_atoms"
   hidden_dim: 384
   num_hidden: 3          # non-residual SiLU
@@ -35,6 +37,10 @@ phase1_wa1792:
   wbase_wd: 0.10
   anchor_lr: 2.0e-4
   anchor_sigma_bounds: [0.22, 0.46]
+  eik_weight: 0.40
+  asym_weight: 2.8
+  sign_weight: 1.0
+  code_noise_std: 0.0
 
 phase1_direct_wa512:
   core_mode: "weight_atoms"
@@ -53,36 +59,38 @@ phase1_direct_wa512:
   steps: 10000
   batch_size: 32
 
-phase2_map_fit:
-  train_steps: 1200
-  val_steps: 1600
+phase2:
+  steps: 1200
+  val_steps: 1200        # matched train/val steps for all Tier-2+ runs
   batch_chairs: 128
   lr: 2.5e-2
   zero_weight: 5.2
   asym_weight: 3.6
   flip_weight: 2.1
+  sign_weight: 0.0
   eik_weight: 0.44
   eik_tet_eps: 4.0e-3
   eik_near_pts: 96
   eik_off_pts: 64
   reg_weight: 2.1e-2
-  fisher_probes: 6       # GlobalDense-7441 baseline used 4
+  fisher_probes: 6
   fisher_pts: 512
   fisher_accum_dtype: "float32"
   fisher_temper_gamma: 0.50
   fisher_clip: [0.2, 10.0]
 
-stage2_skip_kl_vae:
-  latent_dim: 512
-  latent_tokens: 16
-  latent_ch: 32
+phase3:
+  latent_tokens: 32      # SVDSkipFisherKLVAE instantiates (32, 16) -> flattened 512-D
+  latent_ch: 16
   hidden_dim: 768
+  whiten_p: 0.50
   whiten_p_sweep: [0.00, 0.50, 1.00]
   epochs: 75
   batch_size: 64
   beta_kl: 1.0e-4
   in_noise: 0.02
   asym_w: 0.20
+  sem_align_w: 0.0
   lr_lin: 1.2e-4
   lr_res: 4.0e-4
   use_3d_distill: true
@@ -90,14 +98,12 @@ stage2_skip_kl_vae:
   early_stop_stall_iou_pct: 0.05
   early_stop_patience_evals: 2
 
-stage3_dit_and_reflow2:
-  n_tokens: 16
-  tok_dim: 32
+phase4:
+  token_shape: [16, 32]
   dim: 384               # wide teacher: 512
   depth: 12
   heads: 6               # wide teacher: 8
   qk_norm: false         # standard nn.MultiheadAttention
-  latent_scaling: "svd_rotated_global_rms"
   logit_normal_scale: 0.8
   std_weight_gamma: 0.35
   std_weight_clip: [0.5, 3.0]
@@ -106,7 +112,7 @@ stage3_dit_and_reflow2:
   batch_size: 128
   lr: 3.0e-4
   weight_decay: 1.0e-4
-  steps_base: 50000      # p=1.00 collapsed at 25k; wide H=512 ran 60k
+  steps_base: 50000
   ema_decay_warmup: 0.995
   ema_warmup_steps: 2000
   ema_decay: 0.999
@@ -117,8 +123,6 @@ stage3_dit_and_reflow2:
     ema_decay: 0.997
     pseudo_huber_c: 0.05
     nfe_eval: [2, 4, 8, 16]
-  direct_wa512_dit_whiten_p: 0.50
-  direct_wa512_fisher_broadcast_from_first_1024: true
 
 evaluation:
   mc_res: 128
@@ -130,4 +134,4 @@ evaluation:
   jsd_smooth_eps: 1.0e-9
   gen_seeds: [101, 202, 303]
   gen_n_per_seed: 256
-  std_ddof: 0
+  std_ddof: 1            # unbiased sample std for Tier-2+

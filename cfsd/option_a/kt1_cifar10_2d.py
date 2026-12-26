@@ -21,8 +21,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, TensorDataset
-import torchvision
-import torchvision.transforms as T
+try:
+    import torchvision
+    import torchvision.transforms as T
+except ImportError:
+    torchvision = None
+    T = None
 from scipy import linalg
 import matplotlib
 matplotlib.use("Agg")
@@ -702,20 +706,21 @@ class UncondSpectralDiT1D(nn.Module):
 
 
 @torch.no_grad()
-def sample_heun_ode(model: nn.Module, z0: torch.Tensor, steps: int = 30) -> torch.Tensor:
+def sample_heun_ode(model: nn.Module, z0: torch.Tensor, steps: int = 30, amp_dtype: torch.dtype = torch.bfloat16) -> torch.Tensor:
     """Heun 2nd-order ODE sampler from t=0 (noise) to t=1 (data). steps=30 -> NFE=59."""
     z = z0.clone()
     B = z.shape[0]
     ts = torch.linspace(0.0, 1.0, steps + 1, device=z.device)
+    use_amp = (z.is_cuda and amp_dtype in (torch.float16, torch.bfloat16))
     for i in range(steps):
         t0 = ts[i].expand(B)
         t1 = ts[i + 1].expand(B)
         dt = ts[i + 1] - ts[i]
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
             v0 = model(z, t0).float()
         z_pred = z + dt * v0
         if i < steps - 1:
-            with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+            with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
                 v1 = model(z_pred, t1).float()
             z = z + 0.5 * dt * (v0 + v1)
         else:
@@ -724,14 +729,15 @@ def sample_heun_ode(model: nn.Module, z0: torch.Tensor, steps: int = 30) -> torc
 
 
 @torch.no_grad()
-def sample_euler_ode(model: nn.Module, z0: torch.Tensor, steps: int = 4) -> torch.Tensor:
+def sample_euler_ode(model: nn.Module, z0: torch.Tensor, steps: int = 4, amp_dtype: torch.dtype = torch.bfloat16) -> torch.Tensor:
     z = z0.clone()
     B = z.shape[0]
     ts = torch.linspace(0.0, 1.0, steps + 1, device=z.device)
+    use_amp = (z.is_cuda and amp_dtype in (torch.float16, torch.bfloat16))
     for i in range(steps):
         t0 = ts[i].expand(B)
         dt = ts[i + 1] - ts[i]
-        with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+        with torch.amp.autocast("cuda", dtype=amp_dtype, enabled=use_amp):
             v0 = model(z, t0).float()
         z = z + dt * v0
     return z
