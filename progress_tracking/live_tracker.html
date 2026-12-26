@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>CFSD TMLR — Live T4 ETA & Progress Tracker</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #162033;
+    --border: #243044;
+    --text: #e5edf8;
+    --muted: #93a4be;
+    --accent: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --bad: #ef4444;
+    --run: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 20px 44px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 18px;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+    background: var(--panel); border: 1px solid var(--border); color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
+  .dot.static { background: var(--warn); }
+  .kpis {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 900px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .kpis { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 16px;
+  }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .kpi-val { font-size: 22px; font-weight: 700; margin: 6px 0 3px; }
+  .kpi-sub { font-size: 12px; color: var(--muted); }
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+  }
+  .b-done { background: rgba(34,197,94,.16); color: #86efac; }
+  .b-run { background: rgba(96,165,250,.18); color: #93c5fd; }
+  .b-pend { background: rgba(148,163,184,.14); color: #cbd5e1; }
+  .b-fail { background: rgba(239,68,68,.18); color: #fca5a5; }
+  .b-ok { background: rgba(34,197,94,.16); color: #86efac; }
+  .b-warn { background: rgba(245,158,11,.18); color: #fcd34d; }
+  .bar-bg {
+    height: 12px; background: #1e293b; border-radius: 999px; overflow: hidden; margin-top: 8px;
+  }
+  .bar-fill {
+    height: 100%; background: linear-gradient(90deg, #38bdf8, #22c55e); border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .bar-sm { height: 7px; margin-top: 5px; }
+  h2 { margin: 0 0 10px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .grid2 { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; margin-top: 14px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .feed-item { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .feed-item:last-child { border-bottom: none; }
+  .feed-ts { color: var(--accent); font-weight: 600; font-size: 11.5px; margin-right: 6px; }
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    padding: 6px 12px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 600;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  pre {
+    background: #060b14; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 11.5px; overflow-x: auto; max-height: 280px;
+    color: #cbd5e1; margin: 10px 0 0; white-space: pre-wrap;
+  }
+  .note {
+    margin-top: 14px; font-size: 12px; color: var(--muted);
+    background: rgba(56,189,248,.07); border: 1px solid rgba(56,189,248,.22);
+    border-radius: 10px; padding: 10px 13px;
+  }
+  code { background: #1e293b; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; color: #e2e8f0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>CFSD TMLR — Live T4 Progress &amp; ETA Tracker</h1>
+      <div class="sub" id="subline">Loading status…</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <span class="pill" id="mode-pill"><span class="dot" id="mode-dot"></span><span id="mode-text">Live</span></span>
+      <button class="btn" id="refresh-btn" onclick="refreshStatus(true)">Refresh Now</button>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="card">
+      <div class="kpi-label">Active Stage &amp; Stage ETA</div>
+      <div class="kpi-val" id="kpi-active">—</div>
+      <div class="kpi-sub" id="kpi-active-sub">—</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Total Remaining (T4)</div>
+      <div class="kpi-val" id="kpi-rem">—</div>
+      <div class="kpi-sub" id="kpi-eta-sub">—</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Colab CU Balance</div>
+      <div class="kpi-val" id="kpi-cu">—</div>
+      <div class="kpi-sub" id="kpi-cu-sub">—</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Stages &amp; Run Logs</div>
+      <div class="kpi-val" id="kpi-stages">—</div>
+      <div class="kpi-sub" id="kpi-logs-sub">—</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="margin:0;">Overall Time-Weighted Progress (T4 --high-mem)</h2>
+      <strong id="overall-pct" style="font-variant-numeric:tabular-nums;">0%</strong>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="overall-bar" style="width:0%"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Stage Timeline &amp; Calibrated T4 Estimates</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:110px;">Status</th>
+          <th>Stage</th>
+          <th class="num">Est. T4</th>
+          <th class="num">Elapsed</th>
+          <th class="num">Remaining</th>
+          <th class="num">Est. CU</th>
+          <th style="width:120px;">Progress</th>
+        </tr>
+      </thead>
+      <tbody id="stage-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <h2>Recent Chat Updates (Parent Transcript)</h2>
+      <div id="chat-feed"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <h2 style="margin:0;">Active Colab Log (On-Demand)</h2>
+        <button class="btn" id="colab-log-btn" onclick="fetchColabLog()">Fetch Active Colab Log</button>
+      </div>
+      <div class="kpi-sub" id="colab-session-info" style="margin-top:6px;">—</div>
+      <pre id="colab-log-out">Click "Fetch Active Colab Log" to inspect the latest 25 lines of /content/work/*.log.</pre>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:14px;">
+    <h2>Completed run_logs/LATEST_*.json Artifacts</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Tag</th>
+          <th>Run ID</th>
+          <th>GPU</th>
+          <th class="num">Wall (min)</th>
+          <th class="num">Peak VRAM</th>
+          <th class="num">Eval N</th>
+          <th>Timestamp (UTC)</th>
+        </tr>
+      </thead>
+      <tbody id="runlog-rows"></tbody>
+    </table>
+  </div>
+
+  <div class="note" id="mode-note"></div>
+</div>
+
+<script>
+const EMBEDDED_DATA = {"generated_at": "2026-12-26 18:20:25 West-Europa (standaardtijd)", "transcript_found": true, "transcript_path": "C:\\Users\\janss\\.gemini\\antigravity\\brain\\39ece6c4-5526-4904-bf52-64e57a58b610\\.system_generated\\logs\\transcript.jsonl", "last_event_label": "18:19", "cu_rate_assumed": 2.17, "safety_cu_floor": 8.0, "summary": {"overall_pct": 0.2, "done_stages": 0, "total_stages": 6, "total_est_label": "28h 30m", "remaining_total_h": 28.45, "remaining_total_label": "28h 27m", "remaining_gpu_label": "26h 48m", "eta_finish_local": "2026-12-27 22:47", "remaining_cu": 58.2, "projected_cu_left": 15.9, "margin_ok": true, "active_stage": {"title": "Lock Phase 0 protocol and tracker", "status": "in_progress", "est_h": 0.2, "est_label": "12m", "uses_gpu": false, "started_at": "18:17", "elapsed_h": 0.05, "elapsed_label": "3m", "remaining_h": 0.15, "remaining_label": "9m", "pct": 26.2, "est_cu": 0.0, "rem_cu": 0.0}}, "colab": {"ok": true, "checked_at": "18:20", "current_balance_cu": 74.08, "usage_rate_hr": 0.0, "active_assignments": 0, "active_session": null, "raw": "Current balance: 74.08 compute units\nUsage rate: 0.00/hr\nActive assignments: 0\n---SESSIONS---\n[colab] No active sessions found on server.", "error": null}, "stages": [{"title": "Lock Phase 0 protocol and tracker", "status": "in_progress", "est_h": 0.2, "est_label": "12m", "uses_gpu": false, "started_at": "18:17", "elapsed_h": 0.05, "elapsed_label": "3m", "remaining_h": 0.15, "remaining_label": "9m", "pct": 26.2, "est_cu": 0.0, "rem_cu": 0.0}, {"title": "Run Phase 1 post-hoc audits on Colab", "status": "pending", "est_h": 0.8, "est_label": "48m", "uses_gpu": true, "started_at": "—", "elapsed_h": 0.0, "elapsed_label": "—", "remaining_h": 0.8, "remaining_label": "48m", "pct": 0.0, "est_cu": 1.7, "rem_cu": 1.7}, {"title": "Run Phase 2 internal controls and parity", "status": "pending", "est_h": 8.5, "est_label": "8h 30m", "uses_gpu": true, "started_at": "—", "elapsed_h": 0.0, "elapsed_label": "—", "remaining_h": 8.5, "remaining_label": "8h 30m", "pct": 0.0, "est_cu": 18.4, "rem_cu": 18.4}, {"title": "Run Phase 3a budget-matched baselines", "status": "pending", "est_h": 12.5, "est_label": "12h 30m", "uses_gpu": true, "started_at": "—", "elapsed_h": 0.0, "elapsed_label": "—", "remaining_h": 12.5, "remaining_label": "12h 30m", "pct": 0.0, "est_cu": 27.1, "rem_cu": 27.1}, {"title": "Run Phase 3b transfer and editing", "status": "pending", "est_h": 5.0, "est_label": "5h", "uses_gpu": true, "started_at": "—", "elapsed_h": 0.0, "elapsed_label": "—", "remaining_h": 5.0, "remaining_label": "5h", "pct": 0.0, "est_cu": 10.8, "rem_cu": 10.8}, {"title": "Overhaul Phase 4 TMLR manuscript", "status": "pending", "est_h": 1.5, "est_label": "1h 30m", "uses_gpu": false, "started_at": "—", "elapsed_h": 0.0, "elapsed_label": "—", "remaining_h": 1.5, "remaining_label": "1h 30m", "pct": 0.0, "est_cu": 0.0, "rem_cu": 0.0}], "recent_updates": [{"ts": "2026-12-26T17:19:43+00:00", "time_label": "18:19", "text": "Running the Phase 0 verification suite (`recompute_phase0_ddof1_baseline`, `py_compile`, `pytest`, and `live_dashboard.py --snapshot`). Colab status is confirmed clear (`74.08 CU`, `0.00/hr`, `Active assignments: 0`). Waiting for verification to finish before committing Phase 0…"}, {"ts": "2026-12-26T15:26:45+00:00", "time_label": "16:26", "text": "Downloaded official [tmlr.sty](file:///c:/Users/janss/Desktop/research/november_version/paper_tmlr/tmlr.sty) and [tmlr.bst](file:///c:/Users/janss/Desktop/research/november_version/paper_tmlr/tmlr.bst) (ready for Stage 3). Waiting for the Stage 1A3 heartbeat check (`task-3544`)."}, {"ts": "2026-12-26T15:12:04+00:00", "time_label": "16:12", "text": "Stage 1A is launched on `cfsd_t2_1a3` (`T4 --high-mem`, `PID=2880`, reusing cached `phase1_wa1792.pt` + `p2_wa1792_tr1024_te64.pt`). A **10-minute heartbeat & backup cron** (`task-3530`) is active to keep the Colab kernel warm against idle timeouts and back up every completed ch…"}, {"ts": "2026-12-26T15:06:15+00:00", "time_label": "16:06", "text": "Provisioned **`T4 --high-mem`** (`cfsd_t2_1a3`, `[colab] Session READY.`). Setting up repo `e06321f`, uploading cached `phase1_wa1792.pt` + `p2_wa1792_tr1024_te64.pt`, and caching the Chair shards (`task-3525`)."}, {"ts": "2026-12-26T15:04:30+00:00", "time_label": "16:04", "text": "Session `cfsd_t2_1a2` was reclaimed ~30 minutes after the last `colab exec` check (Colab's idle-kernel timeout; balance remains **`78.03 CU`** — zero extra charge, and `p2_wa1792_tr1024_te64.pt` was already backed up locally). Re-provisioning `cfsd_t2_1a3` (`task-3518`, L4 → `T4…"}, {"ts": "2026-12-26T14:33:16+00:00", "time_label": "15:33", "text": "Stage 1A2 is cruising on standard `T4` (`PID=4813 ALIVE=True`, **`1.32 CU/hr`**, balance **`78.03 CU`**): `p2_wa1792_tr1024_te64.pt` is complete and backed up locally under `local_ckpts/stage1a_ckpts/`, and `FeatConcat-1792 P1` is at `8000/12000` (`ZeroL1=0.01080`, `Eik=0.1391`,…"}, {"ts": "2026-12-26T14:12:33+00:00", "time_label": "15:12", "text": "Stage 1A2 started cleanly on standard `T4` (`PID=4813 ALIVE=True`, **`1.32 CU/hr`**, balance **`78.47 CU`**), confirmed reusing `/content/work/ckpts/wa_tr1024_precomp.pt` with zero errors. Scheduled a 20-minute health check (`task-3505`) to monitor progress and back up completed…"}, {"ts": "2026-12-26T14:10:26+00:00", "time_label": "15:10", "text": "Both checkpoints (`phase1_wa1792.pt`, `wa_tr1024_precomp.pt`) and all 15 Chair shards are ready on `cfsd_t2_1a2` (standard `T4`). Stage 1A is launched (`PID=4813`, `timeout 18000s`); waiting for the 90-second startup crash-check (`task-3497`)."}], "run_logs": [{"file": "LATEST_TMLR_REV2_stage3_table3_svd512.json", "week_tag": "TMLR_REV2", "run_id": "stage3_table3_svd512", "gpu_name": "Tesla T4", "wall_min": 206.4, "peak_vram_gb": 2.9238, "eval_n": 64, "timestamp_utc": "2026-12-26T09:11:00.977708Z"}, {"file": "LATEST_TMLR_REV2_stage2_matched_budgets.json", "week_tag": "TMLR_REV2", "run_id": "stage2_matched_budgets", "gpu_name": "Tesla T4", "wall_min": 435.4, "peak_vram_gb": 2.5282, "eval_n": 256, "timestamp_utc": "2026-12-26T05:09:18.002092Z"}, {"file": "LATEST_TMLR_REV2_stage1_gd_fig1_fig8.json", "week_tag": "TMLR_REV2", "run_id": "stage1_gd_fig1_fig8", "gpu_name": "Tesla T4", "wall_min": 29.3, "peak_vram_gb": 2.8763, "eval_n": 256, "timestamp_utc": "2026-12-25T16:08:15.009255Z"}, {"file": "LATEST_TMLR1B_matched_n1024_control.json", "week_tag": "TMLR1B", "run_id": "matched_n1024_control", "gpu_name": "Tesla T4", "wall_min": 14.8, "peak_vram_gb": 1.3686, "eval_n": 677, "timestamp_utc": "2026-12-25T08:42:21.035706Z"}, {"file": "LATEST_TMLR2_full5422_dit_reflow_edit.json", "week_tag": "TMLR2", "run_id": "full5422_dit_reflow_edit", "gpu_name": "Tesla T4", "wall_min": 430.0, "peak_vram_gb": 3.5809, "eval_n": 256, "timestamp_utc": "2026-12-25T08:25:58.372986Z"}, {"file": "LATEST_TMLR1_full5422_rep_and_vae.json", "week_tag": "TMLR1", "run_id": "full5422_rep_and_vae", "gpu_name": "Tesla T4", "wall_min": 431.1, "peak_vram_gb": 1.7645, "eval_n": 677, "timestamp_utc": "2026-12-25T01:14:37.040841Z"}, {"file": "LATEST_KT4_3d_uncond_gen_and_seam.json", "week_tag": "KT4", "run_id": "3d_uncond_gen_and_seam", "gpu_name": "NVIDIA L4", "wall_min": 59.7, "peak_vram_gb": 2.873, "eval_n": 256, "timestamp_utc": "2026-12-11T11:12:55.565680Z"}, {"file": "LATEST_KT1B_cifar10_spatial_probe_and_semiwhite_fid.json", "week_tag": "KT1B", "run_id": "cifar10_spatial_probe_and_semiwhite_fid", "gpu_name": "NVIDIA L4", "wall_min": 23.8, "peak_vram_gb": 4.3955, "eval_n": 10000, "timestamp_utc": "2026-12-11T10:12:33.202271Z"}, {"file": "LATEST_KT3_3d_full677_and_pruning.json", "week_tag": "KT3", "run_id": "3d_full677_and_pruning", "gpu_name": "NVIDIA L4", "wall_min": 253.0, "peak_vram_gb": 2.3125, "eval_n": 677, "timestamp_utc": "2026-12-11T09:47:56.267522Z"}, {"file": "LATEST_KT2_3d_conceptual_and_vram.json", "week_tag": "KT2", "run_id": "3d_conceptual_and_vram", "gpu_name": "NVIDIA L4", "wall_min": 44.1, "peak_vram_gb": 2.896, "eval_n": 64, "timestamp_utc": "2026-12-11T04:52:57.858733Z"}, {"file": "LATEST_KT1_cifar10_2d_killtest.json", "week_tag": "KT1", "run_id": "cifar10_2d_killtest", "gpu_name": "NVIDIA L4", "wall_min": 212.9, "peak_vram_gb": 4.471, "eval_n": 10000, "timestamp_utc": "2026-12-11T04:08:05.495549Z"}, {"file": "LATEST_PHASE0_ddof1_baseline.json", "week_tag": "", "run_id": "LATEST_PHASE0_ddof1_baseline", "gpu_name": "—", "wall_min": 0.0, "peak_vram_gb": null, "eval_n": null, "timestamp_utc": ""}]};
+const IS_LIVE_SERVER = window.location.protocol === "http:" || window.location.protocol === "https:";
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function badgeClass(status) {
+  if (status === "done" || status === "skipped") return "b-done";
+  if (status === "in_progress") return "b-run";
+  if (status === "failed") return "b-fail";
+  return "b-pend";
+}
+
+function render(d) {
+  const s = d.summary || {};
+  const c = d.colab || {};
+  document.getElementById("subline").textContent =
+    `Updated ${d.generated_at} · Last chat event: ${d.last_event_label} · T4 rate: ${d.cu_rate_assumed} CU/hr`;
+
+  const act = s.active_stage;
+  document.getElementById("kpi-active").textContent = act ? act.remaining_label + " left" : (s.done_stages === s.total_stages && s.total_stages > 0 ? "Complete" : "Idle");
+  document.getElementById("kpi-active-sub").textContent = act
+    ? `${act.title} (elapsed ${act.elapsed_label} / est ${act.est_label})`
+    : "No stage marked in_progress";
+
+  document.getElementById("kpi-rem").textContent = s.remaining_total_label || "—";
+  document.getElementById("kpi-eta-sub").textContent =
+    `GPU left: ${s.remaining_gpu_label || "—"} · ETA: ${s.eta_finish_local || "—"}`;
+
+  if (c.current_balance_cu !== null && c.current_balance_cu !== undefined) {
+    document.getElementById("kpi-cu").textContent = `${c.current_balance_cu.toFixed(2)} CU`;
+    const cls = s.margin_ok ? "b-ok" : "b-warn";
+    const lbl = s.margin_ok ? "Safe margin" : "Tight margin";
+    document.getElementById("kpi-cu-sub").innerHTML =
+      `Need ~${s.remaining_cu} CU · Left: ${s.projected_cu_left} CU <span class="badge ${cls}">${lbl}</span>`;
+  } else {
+    document.getElementById("kpi-cu").textContent = "Unavailable";
+    document.getElementById("kpi-cu-sub").textContent = c.error || "Colab CLI not reachable";
+  }
+
+  document.getElementById("kpi-stages").textContent = `${s.done_stages} / ${s.total_stages}`;
+  document.getElementById("kpi-logs-sub").textContent =
+    `${(d.run_logs || []).length} LATEST_*.json logs · ${c.active_assignments ?? "?"} active VM(s)`;
+
+  document.getElementById("overall-pct").textContent = `${s.overall_pct}%`;
+  document.getElementById("overall-bar").style.width = `${Math.max(0, Math.min(100, s.overall_pct))}%`;
+
+  const tbody = document.getElementById("stage-rows");
+  tbody.innerHTML = (d.stages || []).map(r => `
+    <tr>
+      <td><span class="badge ${badgeClass(r.status)}">${esc(r.status)}</span></td>
+      <td><strong>${esc(r.title)}</strong>${r.uses_gpu ? '' : ' <span style="color:var(--muted);font-size:11px;">(CPU)</span>'}</td>
+      <td class="num">${esc(r.est_label)}</td>
+      <td class="num">${esc(r.elapsed_label)}</td>
+      <td class="num">${esc(r.remaining_label)}</td>
+      <td class="num">${r.uses_gpu ? r.rem_cu.toFixed(1) + ' / ' + r.est_cu.toFixed(1) : '0'}</td>
+      <td>
+        <div class="bar-bg bar-sm"><div class="bar-fill" style="width:${r.pct}%"></div></div>
+      </td>
+    </tr>
+  `).join("") || `<tr><td colspan="7" style="color:var(--muted);">No stages found in transcript.</td></tr>`;
+
+  const feed = document.getElementById("chat-feed");
+  feed.innerHTML = (d.recent_updates || []).map(u => `
+    <div class="feed-item"><span class="feed-ts">${esc(u.time_label)}</span>${esc(u.text)}</div>
+  `).join("") || `<div class="feed-item" style="color:var(--muted);">No recent model updates found.</div>`;
+
+  const sessInfo = c.active_session
+    ? `Active session: <code>${esc(c.active_session)}</code> · Rate: ${c.usage_rate_hr ?? 0} CU/hr (checked ${esc(c.checked_at)})`
+    : (c.ok ? `No active cfsd_* session found (checked ${esc(c.checked_at)})` : `Colab status unavailable: ${esc(c.error || "unknown")}`);
+  document.getElementById("colab-session-info").innerHTML = sessInfo;
+
+  const rtbody = document.getElementById("runlog-rows");
+  rtbody.innerHTML = (d.run_logs || []).map(l => `
+    <tr>
+      <td><span class="badge b-pend">${esc(l.week_tag)}</span></td>
+      <td><code>${esc(l.run_id)}</code></td>
+      <td>${esc(l.gpu_name)}</td>
+      <td class="num">${l.wall_min}</td>
+      <td class="num">${l.peak_vram_gb !== null && l.peak_vram_gb !== undefined ? Number(l.peak_vram_gb).toFixed(2) + ' GB' : '—'}</td>
+      <td class="num">${l.eval_n ?? '—'}</td>
+      <td style="color:var(--muted);font-size:12px;">${esc((l.timestamp_utc || '').replace('T',' ').slice(0,19))}</td>
+    </tr>
+  `).join("") || `<tr><td colspan="7" style="color:var(--muted);">No LATEST_*.json files found.</td></tr>`;
+}
+
+async function refreshStatus(force = false) {
+  if (!IS_LIVE_SERVER) return;
+  try {
+    const resp = await fetch(`/api/status${force ? "?force=1" : ""}`, { cache: "no-store" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    render(data);
+  } catch (err) {
+    document.getElementById("subline").textContent = "Refresh error: " + err.message;
+  }
+}
+
+async function fetchColabLog() {
+  const pre = document.getElementById("colab-log-out");
+  const btn = document.getElementById("colab-log-btn");
+  if (!IS_LIVE_SERVER) {
+    pre.textContent = "Start the live server to fetch active Colab logs:\n  python progress_tracking/live_dashboard.py";
+    return;
+  }
+  btn.disabled = true;
+  pre.textContent = "Fetching last 25 lines from active Colab VM…";
+  try {
+    const resp = await fetch("/api/colab_log", { cache: "no-store" });
+    const data = await resp.json();
+    if (data.ok) {
+      pre.textContent = `[Session: ${data.session}]\n${data.log}`;
+    } else {
+      pre.textContent = `Could not fetch log (${data.session || "no session"}): ${data.error}\n${data.log || ""}`;
+    }
+  } catch (err) {
+    pre.textContent = "Error fetching Colab log: " + err.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+if (IS_LIVE_SERVER) {
+  document.getElementById("mode-text").textContent = "Live (15s auto-refresh)";
+  document.getElementById("mode-note").innerHTML =
+    "Read-only live server reading parent chat <code>transcript.jsonl</code>, <code>run_logs/LATEST_*.json</code>, and cached <code>colab usage</code> (60s TTL).";
+  try {
+    render(EMBEDDED_DATA);
+  } catch (err) {
+    document.getElementById("subline").textContent = "Render error: " + err.message;
+  }
+  setInterval(() => refreshStatus(false), 15000);
+} else {
+  document.getElementById("mode-dot").classList.add("static");
+  document.getElementById("mode-text").textContent = "Static Snapshot";
+  document.getElementById("refresh-btn").disabled = true;
+  document.getElementById("mode-note").innerHTML =
+    "Viewing a static snapshot (<code>file://</code>). For 15-second auto-refresh and on-demand Colab log fetching, run: <code>python progress_tracking/live_dashboard.py</code> and open <code>http://localhost:8765</code>.";
+  try {
+    render(EMBEDDED_DATA);
+  } catch (err) {
+    document.getElementById("subline").textContent = "Render error: " + err.message;
+  }
+}
+</script>
+</body>
+</html>

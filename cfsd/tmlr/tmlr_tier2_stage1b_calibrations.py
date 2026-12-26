@@ -181,9 +181,13 @@ def train_reflow2_student(ema_teacher, spec, out_dir, name, n_pairs=16384, steps
         t0 = time.time()
         for s in range(0, n_pairs, 256):
             e = min(n_pairs, s + 256)
-            z1_p[s:e] = sample_heun_ode(ema_teacher, z0_p[s:e].to(device), steps=30, amp_dtype=amp_dtype).cpu()
+            z0_slice = z0_p[s:e].to(device)
+            z1_out = sample_heun_ode(ema_teacher, z0_slice, steps=30, amp_dtype=amp_dtype)
+            assert z1_out.shape == z0_slice.shape and torch.isfinite(z1_out).all(), "Reflow-2 pairing guard violated!"
+            z1_p[s:e] = z1_out.cpu()
             if (s // 256) % 16 == 0 or e == n_pairs:
                 print(f"  [{name} pairs] {e}/{n_pairs} ({time.time() - t0:.1f}s)", flush=True)
+        assert z0_p.shape == z1_p.shape == (n_pairs, 512), "Explicit z0_p/z1_p pairing shape mismatch!"
         safe_torch_save({"z0": z0_p, "z1": z1_p}, pairs_p)
 
     rf.load_state_dict(ema_teacher.state_dict())
@@ -336,32 +340,77 @@ def main():
     ds_wa = safe_load(os.path.join(args.work_dir, "p2_cache", "p2_wa1792", f"p2_dataset_full_tr{n_tr_sh}sh_allval.pt"))
     d512_sh_dir = os.path.join(args.work_dir, "p2_cache", "p2_direct_wa512", "train")
 
-    # 1) Direct-WA-512 Full FP32 Fisher on shards 8..42 (no Adam refit!)
+    # 1) Direct-WA-512 Full FP32 Fisher on shards 8..42 (fitting any missing shards 16..42 at 1,200 steps)
     d512_full_p = os.path.join(args.out_dir, "direct_wa512_full5422_full_fisher.pt")
     if os.path.exists(d512_full_p):
         ds_d512 = safe_load(d512_full_p)
     else:
         print("\n--- [1B.1] Direct-WA-512 Full FP32 Rademacher Fisher (shards 8..42) ---", flush=True)
+        from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
+        os.makedirs(d512_sh_dir, exist_ok=True)
+        d512_mean = safe_load(d512_p1)["train_code_mean"].float().to(device)
+        cfg_p2_d = dict(load_yaml_config(args.config)["phase2"])
+        cfg_p2_d["steps"] = 1200; cfg_p2_d["lr"] = 2.5e-2; cfg_p2_d["fisher_probes"] = 6
         c_list, f_list = [], []
         for si in range(n_tr_sh):
-            sd = safe_load(os.path.join(d512_sh_dir, f"codes_shard_{si:03d}.pt"))
-            cc = sd["codes_fp16"].float()
-            ff = sd["fisher_fp32"].float()
-            if si >= 8:
-                ff = compute_fp32_rademacher_fisher(inr_512, cc, tr_gts[si], tr_sfs[si], k_probes=6, m_pts=512, batch_size=32, device=device, amp_dtype=amp_dtype)
-                if si % 8 == 0 or si == n_tr_sh - 1:
-                    print(f"  [Direct-WA-512 Fisher] shard {si+1}/{n_tr_sh}", flush=True)
+            sh_p = os.path.join(d512_sh_dir, f"codes_shard_{si:03d}.pt")
+            if os.path.exists(sh_p):
+                sd = safe_load(sh_p)
+                cc = sd["codes_fp16"].float()
+                ff = sd["fisher_fp32"].float()
+                if si >= 8:
+                    ff = compute_fp32_rademacher_fisher(inr_512, cc, tr_gts[si], tr_sfs[si], k_probes=6, m_pts=512, batch_size=32, device=device, amp_dtype=amp_dtype)
+                    if si % 8 == 0 or si == n_tr_sh - 1:
+                        print(f"  [Direct-WA-512 Fisher] shard {si+1}/{n_tr_sh}", flush=True)
+            else:
+                sh_data = safe_load(idx_d["splits"]["train"]["shards"][si]["shard_pt"])
+                cl_s, fl_s = [], []
+                for st in range(0, sh_data["gt"].shape[0], 128):
+                    en = min(sh_data["gt"].shape[0], st + 128)
+                    tb, fb, _, _, _ = fit_batch_cores_and_fp32_fisher(
+                        inr_512, sh_data["gt"][st:en], sh_data["surf"][st:en], sh_data["unif"][st:en],
+                        d512_mean, cfg_p2_d, compute_fisher=True,
+                    )
+                    cl_s.append(tb.half()); fl_s.append(fb.float())
+                cc = torch.cat(cl_s).float(); ff = torch.cat(fl_s).float()
+                assert ff.dtype == torch.float32, "FP32 Fisher guard violated!"
+                safe_torch_save({"split": "train", "shard_idx": si, "model_ids": sh_data["model_ids"], "codes_fp16": cc.half(), "fisher_fp32": ff}, sh_p)
+                print(f"  [Direct-WA-512 Fit+Fisher] fitted missing shard {si+1}/{n_tr_sh}", flush=True)
             c_list.append(cc.half()); f_list.append(ff.float())
         tr_c = torch.cat(c_list); tr_f = torch.cat(f_list)
         cm, cs = tr_c.float().mean(0), tr_c.float().std(0).clamp_min(1e-5)
         tr_fn = (tr_f * (cs ** 2).unsqueeze(0)).clamp_min(1e-12)
         med = float(tr_fn.median().item())
-        ds_d512 = {"train_codes": tr_c, "train_fisher": (tr_fn / med).pow(0.5).clamp(0.2, 10.0).half(), "code_mean": cm, "code_std": cs, "fisher_med_scale": med}
+        ds_d512 = {"train_codes": tr_c, "train_fisher_raw": tr_fn.half(), "train_fisher": (tr_fn / med).pow(0.5).clamp(0.2, 10.0).half(), "code_mean": cm, "code_std": cs, "fisher_med_scale": med}
         safe_torch_save(ds_d512, d512_full_p)
+
+    # 1b) Direct-WA-512 Reconstruction on all 677 val chairs (matched N_tr=5,422 Table 2 parity!)
+    d512_va_p = os.path.join(args.out_dir, "direct_wa512_va677_eq1200.pt")
+    if os.path.exists(d512_va_p):
+        va_d512 = safe_load(d512_va_p)
+    else:
+        from cfsd.trainers.phase2_fitter import fit_batch_cores_and_fp32_fisher
+        d512_mean = safe_load(d512_p1)["train_code_mean"].float().to(device)
+        cfg_p2_v = dict(load_yaml_config(args.config)["phase2"])
+        cfg_p2_v["steps"] = 1200; cfg_p2_v["lr"] = 2.5e-2
+        va_un_all = torch.cat([safe_load(sh["shard_pt"])["unif"].float() for sh in idx_d["splits"]["val"]["shards"]], dim=0)
+        vl_d = []
+        for st in range(0, va_gt.shape[0], 128):
+            en = min(va_gt.shape[0], st + 128)
+            tb, _, _, _, _ = fit_batch_cores_and_fp32_fisher(
+                inr_512, va_gt[st:en], va_sf[st:en], va_un_all[st:en],
+                d512_mean, cfg_p2_v, compute_fisher=False,
+            )
+            vl_d.append(tb.half())
+        va_d512 = torch.cat(vl_d)
+        safe_torch_save(va_d512, d512_va_p)
+    from cfsd.tmlr.tmlr1_full64_rep_and_vae import eval_all677_unitcube
+    results["direct_wa512_5422_recon_all677"] = eval_all677_unitcube(inr_512, va_d512.float(), va_gt, va_sf, "DirectWA512-5422-Recon677", device, amp_dtype)
 
     # 2) Direct-WA-512 DiT at whiten_p=0.00 + full FP32 Fisher + 5-seed + Reflow-2 (4 NFE)
     print("\n--- [1B.2] Direct-WA-512 (5,422, FULL Fisher, whiten_p=0.00, 50k) ---", flush=True)
-    spec_d5_p0 = build_spectral_transform(ds_d512["train_codes"].float(), ds_d512["train_fisher"].float(), whiten_p=0.0, device=device)
+    gn_d5_mean = ds_d512["train_fisher"].float().mean(dim=0).clamp(0.2, 10.0)
+    spec_d5_p0 = build_spectral_transform(ds_d512["train_codes"].float(), gn_d5_mean, whiten_p=0.0, device=device)
     ema_d5_p0, w_d5, v_d5 = train_uncond_dit(spec_d5_p0["Z_norm"], spec_d5_p0["w_energy"], os.path.join(args.out_dir, "dit_direct_wa512_5422_fullF_p000_50k.pt"), "DirectWA512-FullF-p000", steps=50000, device=device, amp_dtype=amp_dtype)
     gen_d5_p0, pcs_d5_p0 = eval_seeds_ddof1(lambda m, z0: sample_heun_ode(m, z0, steps=30, amp_dtype=amp_dtype), ema_d5_p0, spec_d5_p0, lambda z: z, inr_512, gt_ref_256_uc, M_rr_uc, (101, 202, 303, 404, 505), "DirectWA512-FullF-p000-50k", os.path.join(args.out_dir, "meshes_direct512_fullF_p000"), device, amp_dtype)
     nn_d5_p0 = matched_pool_train_nn(pcs_d5_p0, tr_gt_all_uc, va_other_256_uc, n_draws=20, device=device)

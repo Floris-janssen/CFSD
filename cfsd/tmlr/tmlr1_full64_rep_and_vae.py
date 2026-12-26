@@ -40,7 +40,8 @@ from cfsd.trainers.phase3_trainer import curvature_adaptive_surface_distill
 from cfsd.rebuttal.w1_full_eval_and_latency import extract_mesh_narrowband
 from cfsd.option_a.logger import reset_vram, peak_vram_gb, save_run_record
 from cfsd.tmlr.metrics_unitcube import (
-    COORD_SCALE_TAG, cd_f1_unitcube, mesh_topology_stats, representation_geometry_stats
+    COORD_SCALE_TAG, canonical_df_from_tempered, canonical_df_vector,
+    cd_f1_unitcube, mesh_topology_stats, representation_geometry_stats
 )
 
 
@@ -210,15 +211,15 @@ def run_zero_vae_svd_gn_gamma_sweep(inr, p2_ds: dict, gt_all, sf_all, device="cu
     cm, cs = p2_ds["code_mean"].float(), p2_ds["code_std"].float().clamp_min(1e-5)
     tr_norm = (p2_ds["train_codes"].float() - cm) / cs
     va_norm = (p2_ds["val_codes"].float() - cm) / cs
-    # Untempered dataset-mean normalized Gauss-Newton sensitivity f_bar_raw = mean(F_i * sigma_i^2) / med
-    if "train_fisher_raw" in p2_ds:
-        f_raw = (p2_ds["train_fisher_raw"].float() / max(float(p2_ds["fisher_med_scale"]), 1e-12)).mean(dim=0).clamp(0.04, 100.0)
+    # Canonical D_F: temper & clamp [0.2, 10.0] per shape BEFORE averaging across shapes, then sqrt.
+    has_raw_fn = "train_fisher_raw" in p2_ds
+    med_s = float(p2_ds.get("fisher_med_scale", 1.0))
+    if has_raw_fn:
+        tr_fn_src = p2_ds["train_fisher_raw"].float()
+        w_ref = canonical_df_vector(tr_fn_src, med_s=med_s, gamma=0.50)
     else:
-        # Reverse the pow(0.5) tempering stored in train_fisher
-        f_raw = p2_ds["train_fisher"].float().pow(2.0).mean(dim=0).clamp(0.04, 100.0)
-
-    # 1) Exact math invariance check for whiten_p in {0.0, 0.5, 1.0} at fixed gn_gamma=0.50
-    w_ref = f_raw.pow(0.50 * 0.5).clamp(0.2, 10.0)  # D_F = diag(f_bar^(gamma/2))
+        tr_fn_src = None
+        w_ref = canonical_df_from_tempered(p2_ds["train_fisher"].float(), gamma=0.50)
     X_tr_w = (tr_norm.to(device) * w_ref.unsqueeze(0).to(device))
     _, S_s, Vh = torch.linalg.svd(X_tr_w, full_matrices=False)
     V512 = Vh[:512].cpu()  # (512, D)
@@ -235,8 +236,7 @@ def run_zero_vae_svd_gn_gamma_sweep(inr, p2_ds: dict, gt_all, sf_all, device="cu
     # 2) True Gauss-Newton tempering power sweep: gn_gamma in {0.0 (D_F=I), 0.25, 0.50, 1.00}
     sweep = {"whiten_p_invariance_max_abs_diff": {"p0.5_vs_p0.0": max_diff_05, "p1.0_vs_p0.0": max_diff_10}}
     for gamma in (0.0, 0.25, 0.50, 1.00):
-        # D_F = diag(clamp(f_bar^gamma, 0.2, 10.0)^0.5) so weighted L2 uses f_bar^gamma
-        d_f = torch.ones_like(f_raw) if gamma == 0.0 else f_raw.pow(gamma).clamp(0.2, 10.0).sqrt()
+        d_f = canonical_df_vector(tr_fn_src, med_s=med_s, gamma=gamma) if has_raw_fn else canonical_df_from_tempered(p2_ds["train_fisher"].float(), gamma=gamma)
         d_f_dev = d_f.unsqueeze(0).to(device)
         _, S_g, Vh_g = torch.linalg.svd(tr_norm.to(device) * d_f_dev, full_matrices=False)
         V512_g = Vh_g[:512].cpu()

@@ -171,7 +171,7 @@ def run_category(cat: str, work_root: str, out_root: str, cfg: dict, dit_steps: 
     tr_norm, va_norm = (tr_c - cm) / cs, (va_c - cm) / cs
     tr_fn = (p2["tr_f"].float() * (cs ** 2).unsqueeze(0)).clamp_min(1e-12)
     med = float(tr_fn.median().item())
-    f_raw = (tr_fn / max(med, 1e-12)).mean(dim=0).clamp(0.04, 100.0)
+    from cfsd.tmlr.metrics_unitcube import canonical_df_vector
 
     # 1. Phase 2 eval + geometric locality leak
     p2_res = eval_100_unitcube(fast_inr, va_c, va_gt, va_sf, f"{cat}-P2-1792", os.path.join(cat_out, "meshes_p2"), device, amp_dtype)
@@ -190,11 +190,11 @@ def run_category(cat: str, work_root: str, out_root: str, cfg: dict, dit_steps: 
         else:
             mid_wt.append(0.0); mid_1c.append(0.0)
 
-    # 3. Zero-VAE 512-D SVD: D_F=I vs gn_gamma=0.50 vs gn_gamma=1.00
+    # 3. Zero-VAE 512-D SVD: D_F=I vs gn_gamma=0.50 vs gn_gamma=1.00 (canonical D_F rule)
     svd_res = {}
     V512_gn, df_gn = None, None
     for g_lbl, gamma in [("svd512_dfI", 0.0), ("svd512_gn_g050", 0.50), ("svd512_gn_g100", 1.00)]:
-        d_f = torch.ones_like(f_raw) if gamma == 0.0 else f_raw.pow(gamma).clamp(0.2, 10.0).sqrt()
+        d_f = canonical_df_vector(tr_fn, med_s=med, gamma=gamma)
         _, _, Vh = torch.linalg.svd(tr_norm.to(device) * d_f.unsqueeze(0).to(device), full_matrices=False)
         V512 = Vh[:512].cpu()
         if gamma == 0.50:

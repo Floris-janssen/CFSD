@@ -142,9 +142,12 @@ def compute_fp32_rademacher_fisher(model, codes, gt, sf, k_probes=6, m_pts=512, 
                 out_f = model(pts_f, th).squeeze(-1).float()
             vr = (torch.randint(0, 2, out_f.shape, device=device, dtype=torch.float32) * 2.0 - 1.0) / math.sqrt(m_pts)
             grad_t = torch.autograd.grad((out_f * vr).sum(), th, create_graph=False)[0].float()
+            assert grad_t.dtype == torch.float32 and f_acc.dtype == torch.float32, "FP32 Fisher guard violated!"
             f_acc += grad_t.detach().pow(2)
         out.append((f_acc / float(k_probes)).clamp_min(1e-12).cpu())
-    return torch.cat(out, dim=0)
+    res = torch.cat(out, dim=0)
+    assert res.dtype == torch.float32 and torch.isfinite(res).all(), "Non-FP32 or non-finite Fisher output!"
+    return res
 
 
 def eval_per_shape_64(model, codes, gt_te, sf_te, tag, device="cuda", amp_dtype=torch.bfloat16):
@@ -196,8 +199,9 @@ def svd512_project_and_eval(model, tr_c, te_c, tr_f, gt_te, sf_te, tag, device="
     tr_n = (tr_c - cm) / cs
     te_n = (te_c - cm) / cs
     tr_fn = (tr_f * (cs ** 2).unsqueeze(0)).clamp_min(1e-12)
+    assert tr_fn.dtype == torch.float32, "FP32 sigma^2 scaling guard violated!"
     med = float(tr_fn.median().item())
-    f_raw = (tr_fn / max(med, 1e-12)).mean(0).clamp(0.04, 100.0)
+    from cfsd.tmlr.metrics_unitcube import canonical_df_vector
 
     out_s, out_a = {}, {}
     p2_s, p2_a = eval_per_shape_64(model, te_c, gt_te, sf_te, f"{tag}-P2", device, amp_dtype)
@@ -225,7 +229,7 @@ def svd512_project_and_eval(model, tr_c, te_c, tr_f, gt_te, sf_te, tag, device="
         return te_proj, tr_var, te_var
 
     for name, gamma in [("svd512_unwt", 0.0), ("svd512_gn_g050", 0.50)]:
-        d_f = torch.ones_like(f_raw) if gamma == 0.0 else f_raw.pow(gamma).clamp(0.2, 10.0).sqrt()
+        d_f = canonical_df_vector(tr_fn, med_s=med, gamma=gamma)
         w_cpu = d_f.unsqueeze(0)
         te_proj_w, tr_var, te_var = _rank512_proj(tr_n * w_cpu, te_n * w_cpu)
         te_hat = (te_proj_w / w_cpu) * cs + cm
@@ -554,7 +558,8 @@ def main():
     fc_n = (fc_c - fc_cm) / fc_cs
     fc_fn = (fc_tr_f.float() * (fc_cs ** 2).unsqueeze(0)).clamp_min(1e-12)
     fc_med = float(fc_fn.median().item())
-    fc_d_f = (fc_fn / max(fc_med, 1e-12)).mean(0).clamp(0.04, 100.0).pow(0.50).clamp(0.2, 10.0).sqrt().unsqueeze(0)
+    from cfsd.tmlr.metrics_unitcube import canonical_df_vector
+    fc_d_f = canonical_df_vector(fc_fn, med_s=fc_med, gamma=0.50).unsqueeze(0)
     _, _, Vh_fc = torch.linalg.svd((fc_n * fc_d_f).to(device), full_matrices=False)
     V512_fc = Vh_fc[:512].cpu()
     fc_z512 = (fc_n * fc_d_f) @ V512_fc.T  # (1024, 512)
@@ -596,7 +601,7 @@ def main():
     wa_n = (wa_c - wa_cm) / wa_cs
     wa_fn = (wa_tr_f.float() * (wa_cs ** 2).unsqueeze(0)).clamp_min(1e-12)
     wa_med = float(wa_fn.median().item())
-    wa_d_f = (wa_fn / max(wa_med, 1e-12)).mean(0).clamp(0.04, 100.0).pow(0.50).clamp(0.2, 10.0).sqrt().unsqueeze(0)
+    wa_d_f = canonical_df_vector(wa_fn, med_s=wa_med, gamma=0.50).unsqueeze(0)
     _, _, Vh_wa = torch.linalg.svd((wa_n * wa_d_f).to(device), full_matrices=False)
     V512_wa = Vh_wa[:512].cpu()
     wa_z512 = (wa_n * wa_d_f) @ V512_wa.T

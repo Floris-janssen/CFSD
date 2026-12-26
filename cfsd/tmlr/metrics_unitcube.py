@@ -12,6 +12,41 @@ import trimesh
 from scipy.spatial import cKDTree
 
 COORD_SCALE_TAG = "unit_cube_[-0.5,0.5]"
+CANONICAL_DF_RULE = "temper_clip_per_shape_then_mean_sqrt"
+
+
+def canonical_df_weights_sq(tr_fn: torch.Tensor, med_s: float = None, gamma: float = 0.50) -> torch.Tensor:
+    """Canonical dataset-level squared Gauss-Newton sensitivity weights (D_F^2).
+
+    Matches Stage 2 VAE loss exactly: normalize by median, temper with exponent `gamma`,
+    and clamp to [0.2, 10.0] PER SHAPE BEFORE averaging across shapes.
+    Returns all-ones for gamma == 0.0 (unweighted Euclidean metric D_F = I).
+    """
+    if gamma == 0.0:
+        return torch.ones(tr_fn.shape[1], dtype=torch.float32)
+    tf = tr_fn.float().clamp_min(1e-12)
+    ms = float(tf.median().item()) if med_s is None else max(float(med_s), 1e-12)
+    return (tf / ms).pow(gamma).clamp(0.2, 10.0).mean(dim=0).clamp_min(0.1)
+
+
+def canonical_df_vector(tr_fn: torch.Tensor, med_s: float = None, gamma: float = 0.50) -> torch.Tensor:
+    """Canonical coordinate scaling vector D_F = sqrt(mean_i(clamp((F_norm,i/med)^gamma, 0.2, 10.0))).
+
+    Applying D_F to normalized coordinates z_norm makes weighted L2 equal to
+    sum_j D_F[j]^2 * z_norm[j]^2, matching Stage 2 VAE and Direct-WA-512 bit-for-bit.
+    """
+    return canonical_df_weights_sq(tr_fn, med_s=med_s, gamma=gamma).sqrt()
+
+
+def canonical_df_from_tempered(tr_fisher_tempered: torch.Tensor, gamma: float = 0.50) -> torch.Tensor:
+    """Compute canonical D_F from already-tempered per-shape `train_fisher` tensor (gamma=0.50 stored)."""
+    if gamma == 0.0:
+        return torch.ones(tr_fisher_tempered.shape[1], dtype=torch.float32)
+    tf = tr_fisher_tempered.float().clamp(0.2, 10.0)
+    if abs(gamma - 0.50) < 1e-6:
+        return tf.mean(dim=0).clamp_min(0.1).sqrt()
+    # Recover normalized power gamma relative to stored gamma=0.50
+    return tf.pow(gamma / 0.50).clamp(0.2, 10.0).mean(dim=0).clamp_min(0.1).sqrt()
 
 
 def to_unit_cube(pts: np.ndarray, src_scale: float = 2.0) -> np.ndarray:
@@ -24,7 +59,9 @@ def cd_f1_unitcube(m_pred, ref_pts_raw: np.ndarray, f_thresh: float = 0.01, src_
     if m_pred is None or ref_pts_raw is None or len(m_pred.faces) == 0:
         return float("nan"), 0.0
     n_pts = max(8192, min(16384, len(ref_pts_raw)))
+    assert n_pts >= 8192, f"Ref point count {len(ref_pts_raw)} too small for symmetric eval"
     p_raw, _ = trimesh.sample.sample_surface(m_pred, count=n_pts)
+    assert len(p_raw) == n_pts, f"Asymmetric surface sampling: pred={len(p_raw)} vs ref={n_pts}"
     p_uc = to_unit_cube(p_raw, src_scale)
     r_uc = to_unit_cube(ref_pts_raw[:n_pts], src_scale)
     d1, _ = cKDTree(r_uc).query(p_uc)

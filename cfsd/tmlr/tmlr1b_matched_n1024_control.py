@@ -106,9 +106,9 @@ def main():
     tr_var_unwt = round(100.0 * float(((tr_norm @ Vu.T) ** 2).sum().item()) / max(float((tr_norm ** 2).sum().item()), 1e-12), 2)
     va_var_unwt = round(100.0 * float(((va_norm @ Vu.T) ** 2).sum().item()) / max(float((va_norm ** 2).sum().item()), 1e-12), 2)
 
-    # 2) GN-weighted 512-D SVD train/val variance (raw average before temper/clamp, matching tmlr1:222)
-    f_raw = (tr_fn / max(med_s, 1e-12)).mean(dim=0).clamp(0.04, 100.0)
-    d_f = f_raw.pow(0.50).clamp(0.2, 10.0).sqrt().unsqueeze(0)
+    # 2) Canonical GN-weighted 512-D SVD (temper & clamp per shape BEFORE averaging, then sqrt)
+    from cfsd.tmlr.metrics_unitcube import canonical_df_vector
+    d_f = canonical_df_vector(tr_fn, med_s=med_s, gamma=0.50).unsqueeze(0)
     tr_w = tr_norm * d_f
     va_w = va_norm * d_f
     _, _, Vh_g = torch.linalg.svd(tr_w.to(device), full_matrices=False)

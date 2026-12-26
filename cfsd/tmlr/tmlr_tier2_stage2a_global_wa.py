@@ -270,10 +270,10 @@ def main():
     tr_n, va_n = (tr_c.float() - cm) / cs, (va_c.float() - cm) / cs
     tr_fn = (tr_f.float() * (cs ** 2).unsqueeze(0)).clamp_min(1e-12)
     med = float(tr_fn.median().item())
-    f_raw = (tr_fn / max(med, 1e-12)).mean(0).clamp(0.04, 100.0)
+    from cfsd.tmlr.metrics_unitcube import canonical_df_vector
     svd_res = {}
     for nm, gm in [("unwt", 0.0), ("gn_g050", 0.50)]:
-        df = torch.ones_like(f_raw) if gm == 0.0 else f_raw.pow(gm).clamp(0.2, 10.0).sqrt()
+        df = canonical_df_vector(tr_fn, med_s=med, gamma=gm)
         w = df.unsqueeze(0)
         _, _, Vh = torch.linalg.svd((tr_n * w).to(device), full_matrices=False)
         V512 = Vh[:512].cpu()
