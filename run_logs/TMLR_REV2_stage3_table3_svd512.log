@@ -1,0 +1,75 @@
+[TMLR-REV2] device=cuda amp_dtype=torch.float16 stage=3_table3_512d_svd
+
+================ REV2 STAGE 3: MATCHED 1,792-D -> 512-D SVD COMPRESSION (TABLE 3) ================
+
+--- [3.1] WA-1792 (reusing train[0:1024] + test[0:64] @ 1,200 steps) ---
+  [WA-1792-P2-1792 N=64] F@1%=89.69% uCD2=1.2593 IoU=79.37% 1C=75.0% Eik=0.1122
+  [WA-1792-svd512_unwt N=64] F@1%=71.3% uCD2=3.6917 IoU=58.61% 1C=68.75% Eik=0.1433
+    [WA-1792-svd512_unwt] TrainVar=94.93% TestVar=73.25% (gap=21.68pt) F@1%=71.3%
+  [WA-1792-svd512_gn_g050 N=64] F@1%=83.17% uCD2=2.2093 IoU=68.82% 1C=71.88% Eik=0.1308
+    [WA-1792-svd512_gn_g050] TrainVar=96.87% TestVar=82.96% (gap=13.91pt) F@1%=83.17%
+
+--- [3.2] Spatial Feature-Concat 1,792-D -> 512-D SVD ---
+  [FeatConcat-1792 P1] step   500/12000 | ZeroL1=0.03185 SurfL1=0.05184 | Eik=0.5230 | 1.14m
+  [FeatConcat-1792 P1] step  2000/12000 | ZeroL1=0.02191 SurfL1=0.03596 | Eik=0.4014 | 4.54m
+  [FeatConcat-1792 P1] step  4000/12000 | ZeroL1=0.02008 SurfL1=0.03074 | Eik=0.2711 | 9.06m
+  [FeatConcat-1792 P1] step  6000/12000 | ZeroL1=0.01555 SurfL1=0.02305 | Eik=0.1876 | 13.61m
+  [FeatConcat-1792 P1] step  8000/12000 | ZeroL1=0.01080 SurfL1=0.01591 | Eik=0.1391 | 18.20m
+  [FeatConcat-1792 P1] step 10000/12000 | ZeroL1=0.00769 SurfL1=0.01133 | Eik=0.1181 | 22.76m
+  [FeatConcat-1792 P1] step 12000/12000 | ZeroL1=0.00598 SurfL1=0.00888 | Eik=0.1089 | 27.33m
+    fit+GN 64/1024
+    fit+GN 128/1024
+    fit+GN 192/1024
+    fit+GN 256/1024
+    fit+GN 320/1024
+    fit+GN 384/1024
+    fit+GN 448/1024
+    fit+GN 512/1024
+    fit+GN 576/1024
+    fit+GN 640/1024
+    fit+GN 704/1024
+    fit+GN 768/1024
+    fit+GN 832/1024
+    fit+GN 896/1024
+    fit+GN 960/1024
+    fit+GN 1024/1024
+    fit+GN 64/64
+  [FeatConcat-1792-P2-1792 N=64] F@1%=86.37% uCD2=2.0423 IoU=77.74% 1C=84.38% Eik=0.1201
+  [FeatConcat-1792-svd512_unwt N=64] F@1%=77.63% uCD2=2.9958 IoU=65.4% 1C=71.88% Eik=0.1237
+    [FeatConcat-1792-svd512_unwt] TrainVar=96.68% TestVar=82.0% (gap=14.68pt) F@1%=77.63%
+  [FeatConcat-1792-svd512_gn_g050 N=64] F@1%=80.5% uCD2=2.6063 IoU=68.39% 1C=81.25% Eik=0.1216
+    [FeatConcat-1792-svd512_gn_g050] TrainVar=97.01% TestVar=83.74% (gap=13.27pt) F@1%=80.5%
+
+--- [3.3] Pretrained Bilinear mLoRA-Asym 1,792-D -> 512-D SVD ---
+  [mLoRA-Asym-1792 P1] step   500/12000 | ZeroL1=0.03188 SurfL1=0.05293 | Eik=0.5290 | 2.43m
+  [mLoRA-Asym-1792 P1] step  2000/12000 | ZeroL1=0.01716 SurfL1=0.03108 | Eik=0.4309 | 9.66m
+  [mLoRA-Asym-1792 P1] step  4000/12000 | ZeroL1=0.01356 SurfL1=0.02276 | Eik=0.2877 | 19.30m
+  [mLoRA-Asym-1792 P1] step  6000/12000 | ZeroL1=0.01101 SurfL1=0.01722 | Eik=0.1984 | 28.95m
+  [mLoRA-Asym-1792 P1] step  8000/12000 | ZeroL1=0.00876 SurfL1=0.01339 | Eik=0.1607 | 38.61m
+  [mLoRA-Asym-1792 P1] step 10000/12000 | ZeroL1=0.00686 SurfL1=0.01046 | Eik=0.1415 | 48.29m
+  [mLoRA-Asym-1792 P1] step 12000/12000 | ZeroL1=0.00594 SurfL1=0.00910 | Eik=0.1322 | 57.96m
+    fit+GN 64/1024
+    fit+GN 128/1024
+    fit+GN 192/1024
+    fit+GN 256/1024
+    fit+GN 320/1024
+    fit+GN 384/1024
+    fit+GN 448/1024
+    fit+GN 512/1024
+    fit+GN 576/1024
+    fit+GN 640/1024
+    fit+GN 704/1024
+    fit+GN 768/1024
+    fit+GN 832/1024
+    fit+GN 896/1024
+    fit+GN 960/1024
+    fit+GN 1024/1024
+    fit+GN 64/64
+  [mLoRA-Asym-1792-P2-1792 N=64] F@1%=87.41% uCD2=1.6816 IoU=77.45% 1C=79.69% Eik=0.1287
+  [mLoRA-Asym-1792-svd512_unwt N=64] F@1%=58.41% uCD2=8.5345 IoU=50.89% 1C=62.5% Eik=0.1733
+    [mLoRA-Asym-1792-svd512_unwt] TrainVar=91.44% TestVar=59.73% (gap=31.71pt) F@1%=58.41%
+  [mLoRA-Asym-1792-svd512_gn_g050 N=64] F@1%=67.51% uCD2=5.7888 IoU=57.18% 1C=71.88% Eik=0.1619
+    [mLoRA-Asym-1792-svd512_gn_g050] TrainVar=93.54% TestVar=69.46% (gap=24.08pt) F@1%=67.51%
+[RUN_LOG SAVED] /content/work/run_logs/20261226_091100_TMLR_REV2_stage3_table3_svd512.json (peak_vram=2.9238 GB, wall=12384.21s)
+
+================ TMLR-REV2 FINISHED CLEANLY ================

@@ -1,0 +1,72 @@
+[TMLR-REV2] device=cuda amp_dtype=torch.float16 stage=2_matched_budgets
+
+================ REV2 STAGE 2: MATCHED BUDGETS (p=0.00 50k & DIRECT-WA-512 5,422 + REFLOW-2) ================
+
+--- [2.1] 2-Stage VAE p=0.00 DiT (50,000 steps, step-matched to p=0.50) ---
+  [DiT-2stage_gn_p000_50k] step 10000/50000 | loss=0.2229 | 626.7s
+  [DiT-2stage_gn_p000_50k] step 20000/50000 | loss=0.1031 | 1255.6s
+  [DiT-2stage_gn_p000_50k] step 30000/50000 | loss=0.0766 | 1883.9s
+  [DiT-2stage_gn_p000_50k] step 40000/50000 | loss=0.0402 | 2512.5s
+  [DiT-2stage_gn_p000_50k] step 50000/50000 | loss=0.0420 | 3138.9s
+  [2stage_gn_p000_50k-59NFE s=101] 1-NNA=53.12% COV=54.3% MMD=2.337 JSD=0.0165 1C=80.08% (>=99%=87.89%) Eik=0.1171
+  [2stage_gn_p000_50k-59NFE s=202] 1-NNA=54.49% COV=49.22% MMD=2.389 JSD=0.01625 1C=85.55% (>=99%=89.84%) Eik=0.1182
+  [2stage_gn_p000_50k-59NFE s=303] 1-NNA=56.45% COV=49.22% MMD=2.3961 JSD=0.01683 1C=82.03% (>=99%=86.72%) Eik=0.138
+
+--- [2.2] Direct-WA-512 Phase 2 Fit: Full 43/43 Train Shards (5,422 chairs) ---
+  [P2-Full p2_direct_wa512:train] shard 17/43 | Eik=0.1856 | 573.3s (ETA 248.4m)
+  [P2-Full p2_direct_wa512:train] shard 18/43 | Eik=0.1802 | 573.1s (ETA 238.8m)
+  [P2-Full p2_direct_wa512:train] shard 19/43 | Eik=0.1754 | 572.5s (ETA 229.2m)
+  [P2-Full p2_direct_wa512:train] shard 20/43 | Eik=0.1928 | 572.3s (ETA 219.6m)
+  [P2-Full p2_direct_wa512:train] shard 21/43 | Eik=0.1826 | 572.2s (ETA 210.0m)
+  [P2-Full p2_direct_wa512:train] shard 22/43 | Eik=0.1783 | 571.0s (ETA 200.3m)
+  [P2-Full p2_direct_wa512:train] shard 23/43 | Eik=0.1783 | 573.3s (ETA 190.8m)
+  [P2-Full p2_direct_wa512:train] shard 24/43 | Eik=0.1892 | 571.6s (ETA 181.3m)
+  [P2-Full p2_direct_wa512:train] shard 25/43 | Eik=0.1808 | 572.3s (ETA 171.7m)
+  [P2-Full p2_direct_wa512:train] shard 26/43 | Eik=0.1831 | 573.4s (ETA 162.2m)
+  [P2-Full p2_direct_wa512:train] shard 27/43 | Eik=0.1781 | 576.3s (ETA 152.8m)
+  [P2-Full p2_direct_wa512:train] shard 28/43 | Eik=0.1919 | 573.5s (ETA 143.2m)
+  [P2-Full p2_direct_wa512:train] shard 29/43 | Eik=0.1684 | 575.1s (ETA 133.7m)
+  [P2-Full p2_direct_wa512:train] shard 30/43 | Eik=0.1696 | 574.0s (ETA 124.2m)
+  [P2-Full p2_direct_wa512:train] shard 31/43 | Eik=0.1797 | 573.7s (ETA 114.6m)
+  [P2-Full p2_direct_wa512:train] shard 32/43 | Eik=0.1696 | 574.7s (ETA 105.1m)
+  [P2-Full p2_direct_wa512:train] shard 33/43 | Eik=0.1758 | 572.3s (ETA 95.5m)
+  [P2-Full p2_direct_wa512:train] shard 34/43 | Eik=0.1641 | 573.7s (ETA 86.0m)
+  [P2-Full p2_direct_wa512:train] shard 35/43 | Eik=0.1825 | 576.6s (ETA 76.5m)
+  [P2-Full p2_direct_wa512:train] shard 36/43 | Eik=0.1775 | 577.6s (ETA 66.9m)
+  [P2-Full p2_direct_wa512:train] shard 37/43 | Eik=0.1667 | 567.1s (ETA 57.3m)
+  [P2-Full p2_direct_wa512:train] shard 38/43 | Eik=0.1740 | 567.9s (ETA 47.8m)
+  [P2-Full p2_direct_wa512:train] shard 39/43 | Eik=0.1873 | 566.6s (ETA 38.2m)
+  [P2-Full p2_direct_wa512:train] shard 40/43 | Eik=0.1747 | 570.3s (ETA 28.6m)
+  [P2-Full p2_direct_wa512:train] shard 41/43 | Eik=0.1653 | 574.4s (ETA 19.1m)
+  [P2-Full p2_direct_wa512:train] shard 42/43 | Eik=0.1814 | 576.7s (ETA 9.5m)
+  [P2-Full p2_direct_wa512:train] shard 43/43 | Eik=0.1784 | 206.6s (ETA 0.0m)
+
+--- [2.3] Direct-WA-512 (N_tr=5,422) Unconditional DiT (50k steps) ---
+  [DiT-Direct-WA512-5422] step 10000/50000 | loss=0.3106 | 631.7s
+  [DiT-Direct-WA512-5422] step 20000/50000 | loss=0.1809 | 1268.7s
+  [DiT-Direct-WA512-5422] step 30000/50000 | loss=0.1639 | 1900.0s
+  [DiT-Direct-WA512-5422] step 40000/50000 | loss=0.1079 | 2534.6s
+  [DiT-Direct-WA512-5422] step 50000/50000 | loss=0.1139 | 3167.4s
+  [Direct-WA512-5422-59NFE s=101] 1-NNA=55.66% COV=48.44% MMD=2.5519 JSD=0.01666 1C=85.55% (>=99%=89.45%) Eik=0.1117
+  [Direct-WA512-5422-59NFE s=202] 1-NNA=54.1% COV=49.61% MMD=2.4018 JSD=0.0154 1C=85.94% (>=99%=88.67%) Eik=0.1304
+  [Direct-WA512-5422-59NFE s=303] 1-NNA=58.59% COV=46.88% MMD=2.3876 JSD=0.01768 1C=87.5% (>=99%=90.23%) Eik=0.1204
+
+--- [2.4] Reflow-2 on Direct-WA-512 (5,422, 16,384 exact pairs, 15k pseudo-Huber) ---
+  [Reflow2-Direct512] step  5000/15000 | loss=0.11194 | 316.1s
+  [Reflow2-Direct512] step 10000/15000 | loss=0.08995 | 632.1s
+  [Reflow2-Direct512] step 15000/15000 | loss=0.05385 | 948.4s
+  [Direct512-Reflow2-2NFE s=101] 1-NNA=59.38% COV=41.41% MMD=2.6036 JSD=0.02235 1C=84.77% (>=99%=86.72%) Eik=0.1145
+  [Direct512-Reflow2-2NFE s=202] 1-NNA=64.06% COV=46.09% MMD=2.4409 JSD=0.02045 1C=91.02% (>=99%=91.8%) Eik=0.1179
+  [Direct512-Reflow2-2NFE s=303] 1-NNA=64.26% COV=41.8% MMD=2.5027 JSD=0.02816 1C=92.97% (>=99%=93.36%) Eik=0.0963
+  [Direct512-Reflow2-4NFE s=101] 1-NNA=59.57% COV=41.8% MMD=2.5984 JSD=0.02153 1C=89.06% (>=99%=89.84%) Eik=0.1091
+  [Direct512-Reflow2-4NFE s=202] 1-NNA=60.94% COV=44.92% MMD=2.427 JSD=0.01985 1C=88.67% (>=99%=91.02%) Eik=0.1169
+  [Direct512-Reflow2-4NFE s=303] 1-NNA=63.67% COV=42.19% MMD=2.5004 JSD=0.02692 1C=92.19% (>=99%=93.36%) Eik=0.097
+  [Direct512-Reflow2-8NFE s=101] 1-NNA=61.33% COV=41.8% MMD=2.5924 JSD=0.02105 1C=89.06% (>=99%=90.23%) Eik=0.1057
+  [Direct512-Reflow2-8NFE s=202] 1-NNA=61.13% COV=45.31% MMD=2.4162 JSD=0.01906 1C=91.41% (>=99%=92.58%) Eik=0.117
+  [Direct512-Reflow2-8NFE s=303] 1-NNA=62.89% COV=42.97% MMD=2.4767 JSD=0.0257 1C=92.58% (>=99%=93.36%) Eik=0.0979
+  [Direct512-Reflow2-16NFE s=101] 1-NNA=60.74% COV=40.62% MMD=2.594 JSD=0.02099 1C=87.89% (>=99%=89.45%) Eik=0.1064
+  [Direct512-Reflow2-16NFE s=202] 1-NNA=61.33% COV=43.36% MMD=2.4652 JSD=0.01886 1C=89.84% (>=99%=91.41%) Eik=0.1214
+  [Direct512-Reflow2-16NFE s=303] 1-NNA=62.5% COV=42.58% MMD=2.4797 JSD=0.02417 1C=91.41% (>=99%=92.97%) Eik=0.097
+[RUN_LOG SAVED] /content/work/run_logs/20261226_050918_TMLR_REV2_stage2_matched_budgets.json (peak_vram=2.5282 GB, wall=26124.86s)
+
+================ TMLR-REV2 FINISHED CLEANLY ================

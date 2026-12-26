@@ -18,7 +18,7 @@
 \midrule
 \textbf{Phase 1: Base INR \& Frame} (1,792-D / 512-D) & $D{=}384$, $L{=}3$ non-residual SiLU; $r_{\mathrm{in}}{=}32$, $r_g{=}40$, $M{=}8$ anchors ($r_l{=}20$); $K_0{=}512, K_{\mathrm{loc}}{=}160$ (\textsc{Direct-WA-512}: $K_0{=}160, K_{\mathrm{loc}}{=}44$); $\omega_{\mathrm{glob}}\!\in\![2.0,5.5]$, $\omega_{\mathrm{loc}}\!\in\![5.0,11.5]$; $\sigma_m\!\in\![0.22,0.46]$; $B{=}32$, 12k steps (10k for 512-D) on 1,024 chairs; unit-col QR init; $0.20{\times}$ input / $0.10{\times}$ output gain. & 54.7\,min / 41.7\,min \\
 \midrule
-\textbf{Phase 2: MAP Fit \& FP32 GN} & 1,200 train / 1,600 val Adam steps/shard ($B{=}128$, $\mathrm{lr}{=}2.5{\times}10^{-2}$); tetrahedral FD Eikonal (96 near-surf + 64 off-surf); Rademacher GN sensitivity: $K{=}6$ probes, $M_p{=}512$ pts, strict FP32, $\sigma_\alpha^2$ Jacobian scaled, clip $[0.2, 10.0]$. & 8.3\,min / 128 ch \\
+\textbf{Phase 2: MAP Fit \& FP32 GN} & 1,200 train / 1,600 val Adam steps/shard (parity check \texttt{val[0:64]}: $+0.71$\,pt F@1\%, $+0.60$\,pt IoU, $0.00$\,pt 1-Comp; $B{=}128$, $\mathrm{lr}{=}2.5{\times}10^{-2}$); tetrahedral FD Eikonal (96 near-surf + 64 off-surf); Rademacher GN sensitivity: $K{=}6$ probes, $M_p{=}512$ pts, strict FP32, $\sigma_\alpha^2$ Jacobian scaled, clip $[0.2, 10.0]$. & 8.3\,min / 128 ch \\
 \midrule
 \textbf{Stage 2: Spectral Skip VAE} & $z \in \R^{512}$ ($16{\times}32$ ordered tokens), MLP hidden 768, $p \in \{0.00, 0.50, 1.00\}$; 75 epochs, $B{=}64$, $\beta_{\mathrm{KL}}{=}10^{-4}$, input noise $0.02$, $w_{\mathrm{asym}}{=}0.20$; $\mathrm{lr}_{\mathrm{lin}}{=}1.2{\times}10^{-4}$, $\mathrm{lr}_{\mathrm{res}}{=}4.0{\times}10^{-4}$; cosine schedule; early stop on 2 stalls $<0.05\%$ val IoU ($\ge$ep 45). & 26.7\,min (0.7\,min w/o $\Lcal_{\mathrm{3D}}$) \\
 \midrule
@@ -86,25 +86,39 @@
 \section{Uncurated Multi-Angle Shaded Mesh Galleries}
 \label{app:galleries}
 
-Figures~\ref{fig:app_10v_d512}--\ref{fig:app_10v_rf2} present strict 10-view multi-angle solid-triangle audits (Front, Front-L, Left, Back-L, Back, Back-R, Right, Front-R, High-Top, and Underside) extracted directly from $128^3$ narrowband Marching Cubes with 100\% of faces rendered and zero post-hoc smoothing or component filtering.
+Figures~\ref{fig:app_10v_gd}--\ref{fig:app_10v_p0} present strict 10-view multi-angle solid-triangle audits (Front, Front-L, Left, Back-L, Back, Back-R, Right, Front-R, High-Top, and Underside) and our \texttt{GlobalDense-7441} nearest-training-neighbor memorization check extracted directly from $128^3$ narrowband Marching Cubes with 100\% of faces rendered and zero post-hoc smoothing or component filtering.
 
 \begin{figure*}[t]
     \centering
     \includegraphics[width=\textwidth]{figures/fig_svd_and_energy_tmlr.pdf}
-    \caption{\textbf{Linear Compressibility Across Ranks and 16-Token Energy Spectrum.} \textbf{(a)} Unseen sensitivity-weighted SVD variance vs.\ rank $k$ across Global Dense, Localized Dense, and Orthonormal Weight-Atoms. \textbf{(b)} Monotonic functional energy decay across the 16 ordered spectral tokens.}
+    \caption{\textbf{Exact Unseen 512-D SVD Variance ($N{=}677$) and Unconditional 16-Token Energy Spectrum.} \textbf{(a)} Unseen validation variance vs.\ rank $k$ for \texttt{GlobalDense-7441} ($N_{\mathrm{tr}}{=}1{,}024$: 38.6\%) vs.\ \textsc{WA-1792} ($N_{\mathrm{tr}}{=}1{,}024$: 70.1\% unwt / 80.4\% GN; $N_{\mathrm{tr}}{=}5{,}422$: 77.3\% unwt / 86.2\% GN). \textbf{(b)} Exact unconditional VAE 16-token functional energy $E_j / E_{\max}$ (\texttt{vae\_gn\_p050\_l3d}): tokens $[0:4]$ hold 46.5\% latent variance under $p{=}0.50$ vs.\ 73.8\% under $p{=}0.00$.}
     \label{fig:svd_energy}
 \end{figure*}
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_10view_audit_direct512.png}
-    \caption{\textbf{10-View Multi-Angle Audit: \textsc{Direct-WA-512} (Zero VAE, Uncurated First 3 Seeds).} Crisp geometry across all 10 camera angles including top and underside views. Honest defect preserved: \texttt{s00} is a swivel chair whose seat stem separates from the 4-star base ($c{=}2$).}
+    \includegraphics[width=\textwidth]{figures/fig_10view_audit_global_dense.png}
+    \caption{\textbf{10-View Multi-Angle Audit: \texttt{GlobalDense-7441} Generated Chairs ($N_{\mathrm{tr}}{=}1{,}024$, First 4 Fixed Seeds).} All 4 initial seeds are fragmented ($c{=}3, 7, 3, 13$), including shattered swivel casters on \texttt{s01} and a shredded shell on \texttt{s03}.}
+    \label{fig:app_10v_gd}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_gd_memorization_nn.png}
+    \caption{\textbf{\texttt{GlobalDense-7441} Memorization Audit ($N_{\mathrm{tr}}{=}1{,}024$, First 8 Fixed Seeds vs.\ Nearest Training GT).} 82.0\% of generated chairs are near-copies ($d_{\mathrm{train}} / d_{\mathrm{val}}{=}0.337$, 100\% closer to train than val; e.g., egg chair \texttt{s03} copies \texttt{tr\#186} at $\mathrm{CD}{=}0.47{\times}10^{-3}$).}
+    \label{fig:app_gd_nn}
+\end{figure*}
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=\textwidth]{figures/fig_10view_audit_direct512_5422.png}
+    \caption{\textbf{10-View Multi-Angle Audit: \textsc{Direct-WA-512} ($N_{\mathrm{tr}}{=}5{,}422$, 50k Steps, Zero VAE, First 3 Seeds).} Clean cantilever \texttt{s00} ($c{=}1$) and sculpted armchair \texttt{s02} ($c{=}1$); honest defect preserved on \texttt{s01} (seat-pan hole visible from High-Top and Underside views, $c{=}2$).}
     \label{fig:app_10v_d512}
 \end{figure*}
 
 \begin{figure*}[t]
     \centering
-    \includegraphics[width=\textwidth]{figures/fig_10view_audit_2stage_vs_rf2.png}
-    \caption{\textbf{10-View Multi-Angle Audit: 2-Stage VAE $H{=}512$ Teacher vs.\ Reflow-2 (4 NFE).} Top two rows: teacher \texttt{s00} ($c{=}2$, backrest hole) and \texttt{s01} ($c{=}1$, elongated backrest). Bottom two rows: Reflow-2 4-NFE heals \texttt{s00} ($c{=}1$) and sharpens \texttt{s01} across all 10 angles.}
-    \label{fig:app_10v_rf2}
+    \includegraphics[width=\textwidth]{figures/fig_10view_audit_p000_50k.png}
+    \caption{\textbf{10-View Multi-Angle Audit: 2-Stage VAE $p{=}0.00$ ($N_{\mathrm{tr}}{=}5{,}422$, 50k Steps, First 3 Seeds).} Bar stool \texttt{s00} ($c{=}3$), chunky chair \texttt{s01} ($c{=}3$, minor micro-specks), and clean wingback dining chair \texttt{s02} ($c{=}1$) across all 10 angles.}
+    \label{fig:app_10v_p0}
 \end{figure*}

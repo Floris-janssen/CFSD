@@ -17,11 +17,11 @@ Zero-level meshes are extracted via narrowband Marching Cubes~\cite{lorensen1987
 \end{itemize}
 
 \paragraph{Hardware, Compute Budget, and Measured VRAM Profile.}
-Peak GPU memory was profiled directly via \texttt{torch.cuda.max\_memory\_allocated()} (\cref{tab:compute_budget}). Representation, compression, and inference stages run on accessible consumer hardware ($<2.8$\,GB peak VRAM). Main full-data chair experiments were executed on a single NVIDIA T4 (15\,GB, FP16 with \texttt{GradScaler} and strict FP32 Gauss-Newton/SVD accumulation); conceptual 2D/3D baseline benchmarks and VRAM/latency profiling ran on a single NVIDIA L4 (24\,GB, BF16).
+Peak GPU memory was profiled directly via \texttt{torch.cuda.max\_memory\_allocated()} (\cref{tab:compute_budget}). All core representation, compression, and training stages run at $\le 2.70$\,GB peak VRAM ($3.58$\,GB max for the wider $H{=}512$ DiT; $0.47$\,GB inference). Main full-data chair experiments were executed on a single NVIDIA T4 (15\,GB, FP16 with \texttt{GradScaler} and strict FP32 Gauss-Newton/SVD accumulation); conceptual 2D/3D baseline benchmarks and VRAM/latency profiling ran on a single NVIDIA L4 (24\,GB, BF16).
 
 \begin{table}[t]
 \centering
-\caption{\textbf{Measured Peak VRAM and Latency Profile.} End-to-end $128^3$ Marching Cubes latency and VRAM profiled on NVIDIA L4 (BF16); full-data training VRAM recorded on NVIDIA T4 (FP16+\texttt{GradScaler}). Narrowband $32^3{\to}128^3$ queries 15.87\% of voxels and matches dense $128^3$ F@1\% within 0.008\,pts (90.94\% vs.\ 90.94\%).}
+\caption{\textbf{Measured Peak VRAM and Latency Profile.} End-to-end $128^3$ Marching Cubes latency and VRAM profiled on NVIDIA L4 (BF16); full-data training VRAM recorded on NVIDIA T4 (FP16+\texttt{GradScaler}). Narrowband $32^3{\to}128^3$ queries 15.87\% of voxels and matches dense $128^3$ F@1\% within 0.008\,pts on \texttt{test[0:16]} (90.94\% vs.\ 90.94\%).}
 \label{tab:compute_budget}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
